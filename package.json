@@ -1,0 +1,52 @@
+{
+  "name": "@fastyoke/cli",
+  "version": "0.1.0",
+  "description": "CLI for scaffolding, building, and publishing FastYoke extensions",
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "fy": "./dist/index.js"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE",
+    "CHANGELOG.md"
+  ],
+  "scripts": {
+    "build": "tsup",
+    "dev": "tsup --watch",
+    "typecheck": "tsc --noEmit"
+  },
+  "keywords": [
+    "fastyoke",
+    "cli",
+    "extension",
+    "aPaaS",
+    "logistics",
+    "fsm"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/versacomp/fastyoke-cli.git"
+  },
+  "homepage": "https://github.com/versacomp/fastyoke-cli#readme",
+  "bugs": {
+    "url": "https://github.com/versacomp/fastyoke-cli/issues"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "commander": "^12.1.0",
+    "esbuild": "^0.23.0"
+  },
+  "devDependencies": {
+    "@types/node": "^20.14.0",
+    "tsup": "^8.2.0",
+    "typescript": "^5.5.0"
+  }
+}
