@@ -38,6 +38,41 @@ host app supplies them at runtime.
 fy build
 ```
 
+### Templates
+
+`fy init` supports two templates via `--template <kind>`:
+
+- `extension` (default) — a FastYoke extension built against `@fastyoke/sdk`,
+  driven by `fy dev` / `fy build` / `fy publish`.
+- `nextjs` — a standalone Next.js (App Router, TypeScript, Tailwind) consumer
+  app pre-wired against a tenant's public form-submission and signed-URL PDF
+  download endpoints. Driven by `npm run dev` / `npm run build` directly;
+  `fy` lifecycle commands do not wrap it.
+
+#### `fy init <name> --template nextjs` quickstart
+
+```bash
+fy init my-app --template nextjs
+cd my-app
+cp .env.local.example .env.local      # set FASTYOKE_TENANT_URL
+npm install
+npm run dev
+```
+
+Visit `http://localhost:3000/forms/<token>`, where `<token>` is the public
+submission token your tenant admin published for the form. The route uses
+the token (not the form's slug) — keep the token opaque.
+
+Customize:
+
+- `src/app/forms/[token]/page.tsx` — server-side schema fetch.
+- `src/app/forms/[token]/FormView.tsx` — schema-driven renderer.
+- `src/lib/form-actions.ts` — submit server action.
+
+The starter renderer covers `text` / `email` / `textarea` / `checkbox` /
+`signature` field types. Extend `FormView.tsx` for the field types your
+forms use.
+
 ### `fy publish --tenant <url> --token <jwt>`
 
 Uploads `manifest.json` + `dist/bundle.mjs` to a running FastYoke instance.

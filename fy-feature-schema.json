@@ -1,0 +1,9 @@
+{
+  "spec_version": "1",
+  "field_types": ["string", "number", "boolean", "date"],
+  "fsm_constraints": {
+    "max_states": 50,
+    "self_loops": true,
+    "guard_types": ["jsonlogic"]
+  }
+}

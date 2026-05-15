@@ -1,0 +1,115 @@
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { mkdtemp, rm, readFile, readdir, mkdir } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { runAppCreate } from '../commands/app-create.js';
+import { runAppAddEntity } from '../commands/app-add-entity.js';
+
+let tmp: string;
+let projectDir: string;
+
+const BASE_OPTS = {
+  entity: 'Widget', fields: 'color:string', states: 'draft,active',
+  initial: 'draft', transitions: 'draft:active:activate', yes: true, json: false, cwd: '',
+};
+
+beforeEach(async () => {
+  tmp = await mkdtemp(join(tmpdir(), 'fy-add-entity-test-'));
+  projectDir = join(tmp, 'my-app');
+  await runAppCreate({ ...BASE_OPTS, cwd: tmp }, 'my-app');
+});
+
+afterEach(async () => {
+  await rm(tmp, { recursive: true, force: true });
+});
+
+async function listAll(dir: string, prefix = ''): Promise<string[]> {
+  const out: string[] = [];
+  for (const e of await readdir(dir, { withFileTypes: true })) {
+    const rel = prefix ? `${prefix}/${e.name}` : e.name;
+    if (e.isDirectory()) out.push(...(await listAll(join(dir, e.name), rel)));
+    else out.push(rel);
+  }
+  return out.sort();
+}
+
+describe('runAppAddEntity', () => {
+  it('adds 5 new entity files and updates 5 shared files', async () => {
+    const beforeFiles = await listAll(projectDir);
+    await runAppAddEntity(
+      { fields: 'name:string,license:string', states: 'available,on_route', initial: 'available',
+        transitions: 'available:on_route:assign', yes: true, cwd: projectDir },
+      'Driver',
+    );
+    const afterFiles = await listAll(projectDir);
+    const added = afterFiles.filter(f => !beforeFiles.includes(f));
+    expect(added).toContain('src/entities/Driver.schema.ts');
+    expect(added).toContain('src/entities/useDrivers.ts');
+    expect(added).toContain('src/pages/DriverList.tsx');
+    expect(added).toContain('src/pages/DriverDetail.tsx');
+    expect(added).toContain('src/pages/DriverForm.tsx');
+    expect(added).toHaveLength(5);
+  });
+
+  it('updates fy-app.json with new entity', async () => {
+    await runAppAddEntity(
+      { fields: 'name:string', states: 'available,on_route', initial: 'available',
+        transitions: 'available:on_route:assign', yes: true, cwd: projectDir },
+      'Driver',
+    );
+    const spec = JSON.parse(await readFile(join(projectDir, 'fy-app.json'), 'utf8'));
+    expect(spec.entities).toHaveLength(2);
+    expect(spec.entities[1]!.name).toBe('Driver');
+  });
+
+  it('updates AGENTS.md to include new entity', async () => {
+    await runAppAddEntity(
+      { fields: 'name:string', states: 'available,on_route', initial: 'available',
+        transitions: 'available:on_route:assign', yes: true, cwd: projectDir },
+      'Driver',
+    );
+    const agents = await readFile(join(projectDir, 'AGENTS.md'), 'utf8');
+    expect(agents).toContain('Driver');
+    expect(agents).toContain('Widget');
+  });
+
+  it('refuses to run outside an app project (no fy-app.json)', async () => {
+    const emptyDir = join(tmp, 'empty');
+    await mkdir(emptyDir, { recursive: true });
+    await expect(
+      runAppAddEntity(
+        { fields: 'name:string', states: 'a,b', initial: 'a',
+          transitions: 'a:b:go', yes: true, cwd: emptyDir },
+        'Driver',
+      ),
+    ).rejects.toThrow(/fy-app\.json/i);
+  });
+
+  it('rejects a transition string missing the event part', async () => {
+    await expect(
+      runAppAddEntity(
+        { fields: 'name:string', states: 'a,b', initial: 'a',
+          transitions: 'a:b',
+          yes: true, cwd: projectDir },
+        'Driver',
+      ),
+    ).rejects.toThrow(/expected from:to:event/i);
+  });
+
+  it('refuses to overwrite existing entity files', async () => {
+    // Add Driver once
+    await runAppAddEntity(
+      { fields: 'name:string', states: 'available,on_route', initial: 'available',
+        transitions: 'available:on_route:assign', yes: true, cwd: projectDir },
+      'Driver',
+    );
+    // Adding Driver again should fail
+    await expect(
+      runAppAddEntity(
+        { fields: 'name:string', states: 'available,on_route', initial: 'available',
+          transitions: 'available:on_route:assign', yes: true, cwd: projectDir },
+        'Driver',
+      ),
+    ).rejects.toThrow(/already exists/i);
+  });
+});

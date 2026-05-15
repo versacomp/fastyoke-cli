@@ -10,6 +10,13 @@ While the package is pre-1.0 **no minor version is guaranteed stable** — any r
 
 <!-- Accumulate entries here while working on the next release. Move them to a dated, versioned section on publish. -->
 
+### Added
+
+- `fy init --template nextjs` — scaffold a standalone Next.js consumer app
+  pre-wired against a FastYoke tenant's public form submission + signed-URL
+  PDF download endpoints. Generated tree: ~14 files, App Router, TypeScript,
+  Tailwind. Default template (`extension`) is unchanged.
+
 ## [0.1.0] — 2026-04-17
 
 Initial release.

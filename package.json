@@ -1,6 +1,6 @@
 {
   "name": "@fastyoke/cli",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "CLI for scaffolding, building, and publishing FastYoke extensions",
   "license": "MIT",
   "type": "module",
@@ -9,14 +9,18 @@
   },
   "files": [
     "dist",
+    "capabilities.json",
+    "fy-feature-schema.json",
     "README.md",
     "LICENSE",
     "CHANGELOG.md"
   ],
   "scripts": {
-    "build": "tsup",
+    "build": "tsup && node scripts/gen-capabilities.mjs",
     "dev": "tsup --watch",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest"
   },
   "keywords": [
     "fastyoke",
@@ -42,11 +46,14 @@
   },
   "dependencies": {
     "commander": "^12.1.0",
-    "esbuild": "^0.23.0"
+    "esbuild": "^0.25.0",
+    "zod": "^3.25.76"
   },
   "devDependencies": {
     "@types/node": "^20.14.0",
     "tsup": "^8.2.0",
-    "typescript": "^5.5.0"
+    "typescript": "^5.5.0",
+    "vite": "^5.4.0",
+    "vitest": "^3.2.4"
   }
 }
