@@ -3,6 +3,14 @@
   "version": "0.1.0",
   "description": "The Yoke language in Node and the browser: parse, compile, decompile, format, edit and outline Yoke sources through the language crate compiled to WebAssembly.",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/versacomp/fastyoke-cli.git",
+    "directory": "packages/lang"
+  },
+  "bugs": {
+    "url": "https://github.com/versacomp/fastyoke-cli/issues"
+  },
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",

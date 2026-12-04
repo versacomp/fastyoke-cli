@@ -37,7 +37,7 @@ afterEach(async () => {
   await rm(tmp, { recursive: true, force: true });
 });
 
-/** A source with no findings: a bare kebab slug (backticked, so it is the slug verbatim), a terminal state, every state reachable. */
+/** A source with no findings: a bare kebab slug (backticked, so it is the slug verbatim), a terminal state, every state reachable, a named retry key. */
 const CLEAN = `app \`tasks\` "Tasks" {
   tagline "A task list."
   category "Test"
@@ -51,6 +51,7 @@ entity Task {
     initial Backlog
     states Backlog, Done
     terminal Done
+    idempotency job, event, client_key
 
     finish: Backlog -> Done
   }

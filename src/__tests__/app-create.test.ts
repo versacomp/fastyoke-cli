@@ -3,7 +3,7 @@ import { mkdtemp, rm, readFile, readdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { FyAppSpecSchema } from '@fastyoke/app-spec';
-import { compile, init } from '@fastyoke/lang';
+import { compile, init, lint } from '@fastyoke/lang';
 import { runAppCreate } from '../commands/app-create.js';
 import { fyAppFromCompiled } from '../lang/fy-app.js';
 
@@ -83,6 +83,21 @@ describe('runAppCreate — non-interactive path', () => {
     expect(raw.extension_id).toBe('example.my-app');
     expect(fyAppFromCompiled(compiled.doc, 'my-app')).toEqual(FyAppSpecSchema.parse(raw));
     expect(raw.entities[0].fsm.states).toEqual(['pending', 'in_transit', 'delivered']);
+  });
+
+  it('scaffolds a workflow that names its terminal states and a retry key', async () => {
+    await runAppCreate({ ...HEADLESS_OPTS, cwd: tmp }, 'my-app');
+    const source = await readFile(join(tmp, 'my-app', 'app.yoke'), 'utf8');
+    expect(source).toContain('terminal delivered');
+    expect(source).toContain('idempotency job, event, client_key');
+    await init();
+    const result = lint(source, 'cli');
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    const rules = result.findings.map((f) => f.rule);
+    for (const rule of ['fsm/idempotency-omitted', 'fsm/no-terminal', 'fsm/dead-end-state']) {
+      expect(rules).not.toContain(rule);
+    }
   });
 
   it('refuses to overwrite existing project', async () => {

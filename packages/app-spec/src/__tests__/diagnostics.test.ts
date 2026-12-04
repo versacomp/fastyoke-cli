@@ -65,7 +65,8 @@ describe('validateSpecSemantics', () => {
 
   it('flags a guard whose type is not jsonlogic', () => {
     const s = clone();
-    s.entities[0].fsm.transitions[0].guard = { type: 'wasm', expr: '...' };
+    // `base` types guard as null; this test deliberately sets an unsupported one.
+    (s.entities[0].fsm.transitions[0] as { guard: unknown }).guard = { type: 'wasm', expr: '...' };
     expect(codes(s)).toContain('bad-guard-type');
   });
 

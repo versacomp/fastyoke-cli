@@ -75,6 +75,24 @@ function str(text: string): string {
  * and workflow. Guards are not carried: the scaffold never writes one, and
  * the transitions it does write are plain.
  */
+/**
+ * The retry key a scaffolded workflow names: a transition repeated with the
+ * same job, event and client key fires once. It is the key the
+ * `fsm/idempotency-omitted` lint rule suggests, so a scaffold starts clean.
+ */
+export const SCAFFOLD_RETRY_KEY = ['job', 'event', 'client_key'] as const;
+
+/**
+ * The states a scaffolded workflow declares terminal: those with no
+ * transition out, the same rule `@fastyoke/app-spec`'s `parseFsm` uses to
+ * draw a workflow. Without the declaration the linter flags every such state
+ * as a dead end and the workflow as having no terminal state.
+ */
+export function scaffoldTerminalStates(fsm: { states: string[]; transitions: { from: string }[] }): string[] {
+  const outbound = new Set(fsm.transitions.map((t) => t.from));
+  return fsm.states.filter((s) => !outbound.has(s));
+}
+
 export function yokeSourceFromSpec(spec: FyAppSpec): string {
   const out: string[] = [];
   out.push(`app \`${kebabSlug(spec.name)}\` ${str(spec.name)} {`);
@@ -92,6 +110,9 @@ export function yokeSourceFromSpec(spec: FyAppSpec): string {
     out.push(`  workflow {`);
     out.push(`    initial ${yokeName(entity.fsm.initial_state)}`);
     out.push(`    states ${entity.fsm.states.map(yokeName).join(', ')}`);
+    const terminal = scaffoldTerminalStates(entity.fsm);
+    if (terminal.length > 0) out.push(`    terminal ${terminal.map(yokeName).join(', ')}`);
+    out.push(`    idempotency ${SCAFFOLD_RETRY_KEY.join(', ')}`);
     if (entity.fsm.transitions.length > 0) out.push('');
     for (const t of entity.fsm.transitions) {
       out.push(`    ${yokeName(t.event)}: ${yokeName(t.from)} -> ${yokeName(t.to)}`);

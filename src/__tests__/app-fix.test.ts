@@ -79,8 +79,9 @@ describe('fy app fix', () => {
     expect(result.source).toContain('terminal Shipped');
     expect(result.source).toContain('email: text pii');
     expect(result.source).toContain('nav [orders]');
+    expect(result.source).toContain('idempotency job, event, client_key');
     expect(await readFile(join(tmp, 'app.yoke'), 'utf8')).toBe(APP);
-    expect(stderr.join('')).toMatch(/applied 3 fixes/);
+    expect(stderr.join('')).toMatch(/applied 4 fixes/);
   });
 
   it('applies a --pick and writes with --write', async () => {

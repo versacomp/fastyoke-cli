@@ -29,13 +29,6 @@ export interface HubOptions {
   fetchImpl?: typeof fetch;
 }
 
-/** What `GET /tenant-yokes/:slug` returns: the document and the stored source, when there is one. */
-export interface TenantYoke {
-  yoke_doc: unknown;
-  source: string | null;
-  warnings?: unknown[];
-}
-
 /** A hub refusal, with the status and the body's message. */
 export class HubError extends Error {
   readonly status: number;

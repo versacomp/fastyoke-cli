@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { mkdtemp, rm, readFile, readdir, mkdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { init, lint } from '@fastyoke/lang';
 import { runAppCreate } from '../commands/app-create.js';
 import { runAppAddEntity } from '../commands/app-add-entity.js';
 
@@ -83,6 +84,27 @@ describe('runAppAddEntity', () => {
       states: ['available', 'on_route'],
       transitions: [{ from: 'available', to: 'on_route', event: 'assign', guard: null }],
     });
+  });
+
+  it('gives the added workflow its terminal states and a retry key', async () => {
+    await runAppAddEntity(
+      { fields: 'name:string', states: 'available,on_route,retired', initial: 'available',
+        transitions: 'available:on_route:assign,on_route:available:release,available:retired:retire',
+        yes: true, cwd: projectDir },
+      'Driver',
+    );
+    const source = await readFile(join(projectDir, 'app.yoke'), 'utf8');
+    const driver = source.slice(source.indexOf('entity Driver'));
+    expect(driver).toMatch(/terminal\s+retired/);
+    expect(driver).toMatch(/idempotency\s+job, event, client_key/);
+    await init();
+    const result = lint(source, 'cli');
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    const onDriver = result.findings.filter((f) => f.subject?.id === 'Driver').map((f) => f.rule);
+    for (const rule of ['fsm/idempotency-omitted', 'fsm/no-terminal', 'fsm/dead-end-state']) {
+      expect(onDriver).not.toContain(rule);
+    }
   });
 
   it('updates AGENTS.md to include new entity', async () => {

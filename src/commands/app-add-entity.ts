@@ -3,7 +3,7 @@ import { resolve, join, dirname } from 'node:path';
 import { FyAppSpecSchema, type FyField, type FyTransition } from '@fastyoke/app-spec';
 import { edit, type EditOp } from '@fastyoke/lang';
 import { scaffoldAddEntity } from '../scaffold-engine.js';
-import { fyAppFromCompiled, fyAppJsonText, yokeFieldType } from '../lang/fy-app.js';
+import { fyAppFromCompiled, fyAppJsonText, scaffoldTerminalStates, SCAFFOLD_RETRY_KEY, yokeFieldType } from '../lang/fy-app.js';
 import { compileOrThrow, ensureLang } from '../lang/load.js';
 
 export interface AppAddEntityOpts {
@@ -95,6 +95,9 @@ export async function runAppAddEntity(
       { op: 'add_workflow', entity: entityName, initial },
       ...Array.from(stateSet).filter(s => s !== initial).map((s): EditOp => ({ op: 'add_state', board: entityName, name: s })),
       ...transitions.map((t): EditOp => ({ op: 'add_transition', board: entityName, event: t.event, from: [t.from], to: t.to })),
+      ...scaffoldTerminalStates({ states: Array.from(stateSet), transitions })
+        .map((state): EditOp => ({ op: 'set_terminal', board: entityName, state, terminal: true })),
+      { op: 'set_idempotency', board: entityName, parts: [...SCAFFOLD_RETRY_KEY] },
     ];
     for (const op of ops) {
       const result = edit(source, op);

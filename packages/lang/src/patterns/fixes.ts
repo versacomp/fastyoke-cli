@@ -201,6 +201,9 @@ type Fixer = (
   finding: Finding,
 ) => Omit<Fix, 'rule' | 'severity' | 'message' | 'subject'> | null;
 
+/** The retry key `fsm/idempotency-omitted` suggests. */
+const RETRY_KEY = ['job', 'event', 'client_key'] as const;
+
 const one = (label: string, steps: PatternStep[]) => ({
   automatic: true,
   options: [{ label, steps }],
@@ -253,6 +256,16 @@ const FIXERS: Readonly<Record<string, Fixer>> = {
         },
       ],
     };
+  },
+
+  // The rule names one key, the one most retries need: the same job, event
+  // and client key fire once. A workflow that wants another writes it.
+  'fsm/idempotency-omitted': (model, f) => {
+    const board = f.subject?.id ?? '';
+    if (!model.entities.has(board)) return null;
+    return one(`Name the retry key \`${RETRY_KEY.join(', ')}\``, [
+      edit({ op: 'set_idempotency', board, parts: [...RETRY_KEY] }),
+    ]);
   },
 
   'fsm/unbounded-self-loop': () => ({
@@ -390,6 +403,7 @@ export const FIXABLE_RULES: readonly string[] = [
   'fsm/non-pascal-state',
   'fsm/no-terminal',
   'fsm/dead-end-state',
+  'fsm/idempotency-omitted',
   'fsm/unbounded-self-loop',
   'page/detail-template-in-nav',
   'page/entity-without-page',

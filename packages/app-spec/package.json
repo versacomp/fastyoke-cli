@@ -3,6 +3,8 @@
   "version": "0.1.0",
   "description": "Shared fy-app.json spec schema, semantic validators, and FSM graph/layout — imported by the fy CLI and the VS Code extension.",
   "license": "MIT",
+  "repository": { "type": "git", "url": "git+https://github.com/versacomp/fastyoke-cli.git", "directory": "packages/app-spec" },
+  "bugs": { "url": "https://github.com/versacomp/fastyoke-cli/issues" },
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
