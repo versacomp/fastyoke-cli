@@ -3,6 +3,8 @@
  *
  * `--template extension` (default): existing FastYoke extension scaffold.
  * `--template nextjs`:               standalone Next.js consumer app.
+ * `--template vite-spa`:             standalone Vite + React + SDK SPA
+ *                                    for Cloudflare Pages.
  *
  * With no name arg: writes into the CWD (must be empty or contain only
  * dotfiles). With a name arg: creates the subdirectory and writes into
@@ -41,7 +43,32 @@ import {
   formActionsTs,
 } from '../templates-nextjs.js';
 
-const VALID_TEMPLATES = ['extension', 'nextjs'] as const;
+import {
+  buildViteSpaTemplateVars,
+  viteSpaPackageJson,
+  tsconfigJson as viteSpaTsconfig,
+  viteConfigTs,
+  tailwindConfigTs as viteSpaTailwindConfig,
+  postcssConfigJs,
+  gitignore as viteSpaGitignore,
+  envLocalExample as viteSpaEnvLocalExample,
+  indexHtml as viteSpaIndexHtml,
+  publicHeaders as viteSpaPublicHeaders,
+  mainTsx,
+  indexCss,
+  authTs,
+  authFetcherTs,
+  useAuthTs,
+  loginScreenTsx,
+  appTsx,
+  authedAppTsx,
+  contactsPageTsx,
+  filesPanelTsx,
+  jobsViewerTsx,
+  readme as viteSpaReadme,
+} from '../templates-vite-spa.js';
+
+const VALID_TEMPLATES = ['extension', 'nextjs', 'vite-spa'] as const;
 type Template = (typeof VALID_TEMPLATES)[number];
 
 interface RunInitOpts {
@@ -65,10 +92,14 @@ export async function runInit(opts: RunInitOpts): Promise<void> {
     await mkdir(targetDir, { recursive: true });
   }
 
-  const files: Record<string, string> =
-    opts.template === 'nextjs'
-      ? buildNextjsFiles(projectName)
-      : buildExtensionFiles(projectName);
+  let files: Record<string, string>;
+  if (opts.template === 'nextjs') {
+    files = buildNextjsFiles(projectName);
+  } else if (opts.template === 'vite-spa') {
+    files = buildViteSpaFiles(projectName);
+  } else {
+    files = buildExtensionFiles(projectName);
+  }
 
   const collisions: string[] = [];
   for (const relPath of Object.keys(files)) {
@@ -123,28 +154,68 @@ function buildNextjsFiles(projectName: string): Record<string, string> {
   };
 }
 
+function buildViteSpaFiles(projectName: string): Record<string, string> {
+  const vars = buildViteSpaTemplateVars(projectName);
+  return {
+    'package.json': viteSpaPackageJson(vars),
+    'tsconfig.json': viteSpaTsconfig(),
+    'vite.config.ts': viteConfigTs(),
+    'tailwind.config.ts': viteSpaTailwindConfig(),
+    'postcss.config.js': postcssConfigJs(),
+    '.gitignore': viteSpaGitignore(),
+    '.env.local.example': viteSpaEnvLocalExample(),
+    'index.html': viteSpaIndexHtml(vars),
+    'README.md': viteSpaReadme(vars),
+    'public/_headers': viteSpaPublicHeaders(),
+    'src/main.tsx': mainTsx(),
+    'src/index.css': indexCss(),
+    'src/App.tsx': appTsx(),
+    'src/AuthedApp.tsx': authedAppTsx(),
+    'src/LoginScreen.tsx': loginScreenTsx(),
+    'src/auth.ts': authTs(),
+    'src/useAuth.ts': useAuthTs(),
+    'src/authFetcher.ts': authFetcherTs(),
+    'src/features/ContactsPage.tsx': contactsPageTsx(),
+    'src/features/FilesPanel.tsx': filesPanelTsx(),
+    'src/features/JobsViewer.tsx': jobsViewerTsx(),
+  };
+}
+
 function printNextSteps(opts: RunInitOpts, targetDir: string): void {
-  const lines =
-    opts.template === 'nextjs'
-      ? [
-          `Created FastYoke Next.js app in ${targetDir}`,
-          '',
-          'Next:',
-          opts.name ? `  cd ${opts.name}` : null,
-          '  cp .env.local.example .env.local  # then edit FASTYOKE_TENANT_URL',
-          '  npm install',
-          '  npm run dev',
-          '',
-        ]
-      : [
-          `Created FastYoke extension in ${targetDir}`,
-          '',
-          'Next:',
-          opts.name ? `  cd ${opts.name}` : null,
-          '  npm install',
-          '  npm run dev',
-          '',
-        ];
+  let lines: (string | null)[];
+  if (opts.template === 'nextjs') {
+    lines = [
+      `Created FastYoke Next.js app in ${targetDir}`,
+      '',
+      'Next:',
+      opts.name ? `  cd ${opts.name}` : null,
+      '  cp .env.local.example .env.local  # then edit FASTYOKE_TENANT_URL',
+      '  npm install',
+      '  npm run dev',
+      '',
+    ];
+  } else if (opts.template === 'vite-spa') {
+    lines = [
+      `Created FastYoke Vite SPA in ${targetDir}`,
+      '',
+      'Next:',
+      opts.name ? `  cd ${opts.name}` : null,
+      '  cp .env.local.example .env.local  # then edit VITE_FASTYOKE_API_URL',
+      '  npm install',
+      '  npm run dev',
+      '',
+    ];
+  } else {
+    lines = [
+      `Created FastYoke extension in ${targetDir}`,
+      '',
+      'Next:',
+      opts.name ? `  cd ${opts.name}` : null,
+      '  npm install',
+      '  npm run dev',
+      '',
+    ];
+  }
   process.stdout.write(lines.filter((l): l is string => l !== null).join('\n'));
 }
 

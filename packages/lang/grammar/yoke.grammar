@@ -1,0 +1,218 @@
+// The Yoke language for CodeMirror: a tolerant, non-authoritative grammar
+// (Plan B, Task 4). It exists for highlighting, folding and indentation; the
+// compiler (`compile` from @fastyoke/lang) is the authority on what is valid,
+// and its diagnostics reach the editor through the linter, never through
+// this grammar's error nodes.
+//
+// Shape: a file is items separated by newlines; an item is a head followed
+// by tokens to the end of its line, where a `{ }` body holds more items and
+// `[ ]` / `( )` groups may span lines. Any token sequence is an item, so the
+// only error nodes come from unbalanced delimiters, and they stay local.
+//
+// Words: every reserved or contextual word is a `@specialize`d identifier,
+// so the tokenizer classifies it unconditionally, and the grammar accepts
+// every word token in every position an identifier can take. Which node
+// wraps a token, and so how it is styled, depends on the position: a
+// contextual word reads as a keyword where the language uses it (HeadWord
+// at the start of an item, TypeWord after a field's `:`, EffectVerb after
+// `do`, ClauseWord in the rest of a line) and as a plain word (OtherWord,
+// GroupWord and friends) elsewhere, so a guard's `when state == "x"` never
+// lights `state` up. The parser stays deterministic: no `@extend`, no GLR.
+
+// Items are separated by newlines (a body's braces bound them too), so a
+// token after an item's last one always starts the next item.
+@top Program { Item? (newline Item?)* }
+
+Item { FieldItem | HeadItem }
+
+// `company: text required`, `contact: New -> Contacted`, `text: "Hi"`.
+FieldItem { FieldName ":" afterColon }
+
+HeadItem {
+  DeclKeyword declTail |
+  DoKeyword doTail |
+  HeadWord seq |
+  ClauseWord seq |
+  plainHead seq
+}
+
+// The rest of a line is a right-recursive sequence, so that the token right
+// after a `:` (a type or not), after `do` (a verb or not) and after a
+// declaration keyword (a name or not) can be constrained without ambiguity.
+// A `key:` pair inside a line hands the remainder to `afterColon`.
+seq { (word seq | other seq | FieldName ":" afterColon)? }
+afterColon { TypeWord seq | seqNoType }
+seqNoType { (nonTypeWord seq | other seq | FieldName ":" afterColon)? }
+declTail { (DefName seq | declOther seq)? }
+doTail { (EffectVerb seq | nonVerbWord seq | other seq | FieldName ":" afterColon)? }
+
+word { Identifier | BacktickName | DeclKeyword | DoKeyword | keyword | ClauseWord | OtherWord }
+nonTypeWord { Identifier | BacktickName | DeclKeyword | DoKeyword | keyword | ClauseWord | NonTypeWord }
+nonVerbWord { Identifier | BacktickName | DeclKeyword | DoKeyword | keyword | ClauseWord | NonVerbWord }
+declOther { DeclKeyword | DoKeyword | keyword | ClauseWord | OtherWord | other }
+plainHead { Identifier | BacktickName | keyword | HeadOther | other }
+other { literal | operator | Group | "," | "." }
+
+// A key: any word, or a string.
+FieldName {
+  Identifier | BacktickName | String | DeclKeyword | DoKeyword | keyword |
+  headWord | jsonWord | clauseWord | typeWord | verbWord
+}
+DefName { Identifier | BacktickName }
+
+Group { Body | Bracket | Paren }
+
+Body { "{" Item? (newline Item?)* "}" }
+Bracket { "[" gseq "]" }
+Paren { "(" gseq ")" }
+
+// Inside brackets and parens every contextual word is a plain word: they
+// hold names (`columns [company, kind]`), arguments and parameters; a
+// parameter's type after its `:` is still a type.
+gseq { (gword gseq | other gseq | newline gseq | FieldName ":" gAfterColon)? }
+gAfterColon { TypeWord gseq | gseqNoType }
+gseqNoType { (gNonTypeWord gseq | other gseq | newline gseq | FieldName ":" gAfterColon)? }
+gword { Identifier | BacktickName | DeclKeyword | DoKeyword | keyword | GroupWord }
+gNonTypeWord { Identifier | BacktickName | DeclKeyword | DoKeyword | keyword | GroupNonTypeWord }
+
+keyword { ControlKeyword | QueryKeyword | LogicOp | Bool | Null | Self }
+
+literal { String | RawString | UnterminatedString | Number | Duration | Color | IdPin }
+
+operator { Arrow | CompareOp | ArithOp | Eq | Bang }
+
+// ── words ──────────────────────────────────────────────────────────────
+
+kw<term> { @specialize[@name={term}]<Identifier, term> }
+
+DeclKeyword {
+  kw<"app"> | kw<"entity"> | kw<"page"> | kw<"nav"> | kw<"home"> | kw<"contribute"> |
+  kw<"bridge"> | kw<"rule"> | kw<"query"> | kw<"script"> | kw<"use"> | kw<"seed"> |
+  kw<"data"> | kw<"workflow"> | kw<"view">
+}
+
+DoKeyword { kw<"do"> }
+
+ControlKeyword { kw<"requires"> | kw<"when"> | kw<"guard"> | kw<"else"> }
+
+QueryKeyword {
+  kw<"where"> | kw<"from"> | kw<"select"> | kw<"sort"> | kw<"limit"> | kw<"offset"> |
+  kw<"asc"> | kw<"desc"> | kw<"having"> | kw<"by">
+}
+
+LogicOp { kw<"and"> | kw<"or"> | kw<"not"> | kw<"in"> | kw<"like"> | kw<"is"> }
+
+Bool { kw<"true"> | kw<"false"> }
+
+Null { kw<"null"> }
+
+Self { kw<"this"> | kw<"me"> }
+
+// Contextual words that start an item. `json` is both a block and a type.
+headWord {
+  kw<"tagline"> | kw<"category"> | kw<"icon"> | kw<"authors"> | kw<"industries"> |
+  kw<"tier"> | kw<"brand"> | kw<"spec"> | kw<"recipe"> | kw<"version"> |
+  kw<"classification"> | kw<"engine"> | kw<"extra"> | kw<"bindings"> | kw<"catalog"> |
+  kw<"kind"> | kw<"visibility"> | kw<"pricing"> | kw<"owned"> | kw<"launch"> | kw<"cap"> |
+  kw<"initial"> | kw<"states"> | kw<"terminal"> | kw<"aliases"> | kw<"state"> |
+  kw<"board"> | kw<"section"> | kw<"field"> | kw<"related"> | kw<"jobs"> |
+  kw<"stat"> | kw<"chart"> | kw<"block"> |
+  kw<"card"> | kw<"column"> | kw<"tabs"> | kw<"tab"> | kw<"each"> | kw<"badge"> |
+  kw<"image"> | kw<"link"> |
+  kw<"upsert"> | kw<"hide"> | kw<"filter"> | kw<"job">
+}
+jsonWord { kw<"json"> }
+HeadWord { headWord | jsonWord }
+
+// Contextual words that read as keywords in the rest of a line (and at a
+// head): only those that cannot be a field reference in a guard or a stat
+// expression. `list` and `action` also start items. `color`, `sla` and
+// `signature` are deliberately absent: each is an ordinary field name a
+// guard may read (`when signature is not null`), and the decoration they
+// belong to is already marked by its `state` head.
+clauseWord {
+  kw<"free"> | kw<"pro_trial"> | kw<"paid"> | kw<"light"> | kw<"dark"> | kw<"system"> |
+  kw<"pure_declarative"> | kw<"engine_backed"> | kw<"recurring"> | kw<"one_time"> |
+  kw<"yoke"> | kw<"connector"> | kw<"app_extension"> |
+  kw<"plural"> | kw<"ledger"> | kw<"rollup"> | kw<"over"> |
+  kw<"required"> | kw<"pii"> | kw<"validate"> | kw<"scoped"> |
+  kw<"restrict"> | kw<"nullify"> | kw<"cascade"> | kw<"jsonlogic"> |
+  kw<"inputs"> | kw<"confirm"> | kw<"columns"> | kw<"display"> | kw<"empty"> | kw<"types"> |
+  kw<"style"> | kw<"format"> | kw<"colour"> | kw<"alt"> | kw<"title"> | kw<"layout"> |
+  kw<"list"> | kw<"detail"> | kw<"custom"> | kw<"spa"> | kw<"dashboard"> | kw<"action"> |
+  kw<"to"> | kw<"installed"> | kw<"with"> | kw<"via"> |
+  kw<"predicate"> | kw<"decision"> | kw<"compute"> | kw<"process"> | kw<"js"> |
+  kw<"using"> | kw<"db"> | kw<"fsm"> | kw<"component"> | kw<"props"> | kw<"sdk"> | kw<"files"> | kw<"forms"> |
+  kw<"extension"> | kw<"mount"> | kw<"demo"> | kw<"starter"> | kw<"dal">
+}
+ClauseWord { clauseWord }
+
+// Field types, after a field's `:`.
+typeWord {
+  kw<"text"> | kw<"longtext"> | kw<"number"> | kw<"money"> | kw<"boolean"> | kw<"date"> |
+  kw<"datetime"> | kw<"file"> | kw<"enum"> | kw<"ref"> | kw<"computed"> | kw<"sequence">
+}
+TypeWord { typeWord | jsonWord }
+
+// Effect verbs, after `do`. `delete` is also `ref X on delete cascade`.
+verbWord {
+  kw<"append"> | kw<"update"> | kw<"delete"> | kw<"transition"> | kw<"spawn"> |
+  kw<"webhook"> | kw<"run"> | kw<"algorithm"> | kw<"recompute"> | kw<"notify"> |
+  kw<"schedule"> | kw<"raw">
+}
+EffectVerb { verbWord }
+
+// A contextual word where it is only a name (no style).
+OtherWord { headWord | jsonWord | typeWord | verbWord }
+NonTypeWord { headWord | verbWord }
+NonVerbWord { headWord | jsonWord | typeWord }
+HeadOther { typeWord | verbWord }
+GroupWord { headWord | jsonWord | clauseWord | typeWord | verbWord }
+GroupNonTypeWord { headWord | clauseWord | verbWord }
+
+// ── tokens ─────────────────────────────────────────────────────────────
+
+@skip { space | LineComment | DocComment | BlockComment }
+
+@tokens {
+  space { $[ \t]+ }
+  newline { $[\r\n]+ }
+
+  DocComment { "///" ![\n\r]* }
+  LineComment { "//" ![\n\r]* }
+  BlockComment { "/*" blockCommentRest }
+  blockCommentRest { ![*] blockCommentRest | "*" blockCommentAfterStar }
+  blockCommentAfterStar { "/" | "*" blockCommentAfterStar | ![/*] blockCommentRest }
+
+  // `"…"` with backslash escapes; an unterminated one runs to the end of its line.
+  String { '"' (![\\"\n\r] | "\\" _)* '"' }
+  UnterminatedString { '"' (![\\"\n\r] | "\\" _)* }
+  // `"""…"""`, verbatim, across lines.
+  RawString { '"""' (![\"] | '"' ![\"] | '""' ![\"])* '"""' }
+
+  // A name; a backticked one escapes a keyword.
+  Identifier { $[A-Za-z_] $[A-Za-z0-9_]* ("-" $[A-Za-z0-9] $[A-Za-z0-9_]*)* }
+  BacktickName { "`" ![`\n\r]* "`" }
+
+  Number { $[0-9]+ ("." $[0-9]+)? }
+  Duration { $[0-9]+ $[dhms] }
+  Color { "#" hex hex hex hex hex hex }
+  hex { $[0-9a-fA-F] }
+  IdPin { "#" $[A-Za-z_] $[A-Za-z0-9_]* ("-" $[A-Za-z0-9] $[A-Za-z0-9_]*)* }
+
+  Arrow { "->" }
+  CompareOp { "==" | "!=" | "<=" | ">=" | "<" | ">" }
+  ArithOp { "+" | "-" | "*" | "/" }
+  Eq { "=" }
+  Bang { "!" }
+
+  "{" "}" "[" "]" "(" ")" "," ":" "."
+
+  @precedence { DocComment, LineComment, BlockComment, ArithOp }
+  @precedence { RawString, String, UnterminatedString }
+  @precedence { Color, IdPin }
+  @precedence { Duration, Number }
+  @precedence { Arrow, CompareOp, ArithOp, Eq, Bang }
+}
+
+@detectDelim

@@ -1,0 +1,619 @@
+{
+  "boards": [
+    {
+      "entity_name": "Lead",
+      "states": [
+        {
+          "is_initial": true,
+          "name": "New"
+        },
+        {
+          "is_initial": false,
+          "name": "Contacted"
+        },
+        {
+          "is_initial": false,
+          "name": "Qualified"
+        },
+        {
+          "is_initial": false,
+          "name": "Converted"
+        },
+        {
+          "is_initial": false,
+          "name": "Disqualified"
+        }
+      ],
+      "terminal_states": [
+        "Converted",
+        "Disqualified"
+      ],
+      "transitions": [
+        {
+          "event": "contact",
+          "from": "New",
+          "guard": null,
+          "to": "Contacted"
+        },
+        {
+          "event": "qualify",
+          "from": "Contacted",
+          "guard": {
+            "!!": [
+              {
+                "var": "company"
+              }
+            ],
+            "kind": "json_logic"
+          },
+          "to": "Qualified"
+        },
+        {
+          "event": "disqualify",
+          "from": "Contacted",
+          "guard": null,
+          "to": "Disqualified"
+        },
+        {
+          "event": "disqualify",
+          "from": "Qualified",
+          "guard": null,
+          "to": "Disqualified"
+        },
+        {
+          "actions": [
+            {
+              "action_type": "BATCH_SPAWN",
+              "payload_template": {
+                "from": "this",
+                "schema_id": "",
+                "schema_name": "Opportunity"
+              }
+            },
+            {
+              "action_type": "DAL_EXEC",
+              "payload_template": {
+                "Insert": {
+                  "into": {
+                    "name": "Activity"
+                  },
+                  "rows": [
+                    [
+                      [
+                        "lead",
+                        {
+                          "Param": "this"
+                        }
+                      ],
+                      [
+                        "subject",
+                        {
+                          "Literal": {
+                            "String": "Converted"
+                          }
+                        }
+                      ]
+                    ]
+                  ]
+                }
+              }
+            }
+          ],
+          "event": "convert",
+          "from": "Qualified",
+          "guard": null,
+          "to": "Converted"
+        },
+        {
+          "event": "touch",
+          "from": "Contacted",
+          "guard": {
+            "<": [
+              {
+                "var": "turn_count"
+              },
+              40
+            ],
+            "kind": "json_logic"
+          },
+          "to": "Contacted"
+        }
+      ],
+      "ui_aliases": {
+        "plural": "Leads",
+        "singular": "Lead"
+      }
+    }
+  ],
+  "branding": {
+    "accent": null,
+    "mode": "system",
+    "primary": "#4f46e5"
+  },
+  "bridges": [],
+  "contributions": [
+    {
+      "blocks": [
+        {
+          "config": {
+            "ledger": "Payment",
+            "types": [
+              "sale",
+              "refund"
+            ]
+          },
+          "id": "ledger_panel-ee37cd20",
+          "type": "ledger_panel"
+        }
+      ],
+      "target_entity": "Order",
+      "when_installed": "fastyoke.yoke-ledger"
+    }
+  ],
+  "engine": null,
+  "entities": [
+    {
+      "fields": [
+        {
+          "key": "company",
+          "required": true,
+          "type": "text"
+        },
+        {
+          "is_pii": true,
+          "key": "email",
+          "type": "text"
+        },
+        {
+          "currency": "USD",
+          "key": "mrr",
+          "type": "money"
+        },
+        {
+          "key": "owner",
+          "type": "text"
+        },
+        {
+          "entity": "Company",
+          "key": "company_ref",
+          "on_delete": "nullify",
+          "type": "relationship"
+        }
+      ],
+      "name": "Lead"
+    },
+    {
+      "fields": [
+        {
+          "currency": "USD",
+          "key": "amount",
+          "type": "money"
+        },
+        {
+          "key": "method",
+          "options": [
+            "cash",
+            "card",
+            "ach"
+          ],
+          "type": "enum"
+        },
+        {
+          "entity": "Order",
+          "key": "order",
+          "type": "relationship"
+        }
+      ],
+      "kind": "ledger",
+      "name": "Payment"
+    },
+    {
+      "kind": "rollup",
+      "name": "OrderBalance",
+      "rollup": {
+        "agg": "sum",
+        "by": [
+          "order"
+        ],
+        "field": "amount",
+        "over": "Payment"
+      }
+    }
+  ],
+  "extensions": [],
+  "home": "dashboard",
+  "meta": {
+    "authors": [],
+    "category": "Sales",
+    "classification": "pure_declarative",
+    "icon": "users",
+    "industries": [],
+    "name": "CRM Suite",
+    "slug": "fastyoke.crm",
+    "spec_version": "1.1",
+    "tagline": "Your pipeline, customers, and support at a glance.",
+    "version": 1
+  },
+  "navigation": [
+    "dashboard",
+    "lead-detail"
+  ],
+  "pages": [
+    {
+      "blocks": [
+        {
+          "config": {
+            "schema_id": "",
+            "schema_name": "Lead",
+            "summary_fields": [
+              "company",
+              "owner"
+            ]
+          },
+          "id": "job_list-79316f39",
+          "type": "job_list"
+        },
+        {
+          "config": {
+            "columns": [
+              "company",
+              "owner",
+              "mrr"
+            ],
+            "enable_search": false,
+            "entity_name": "Lead",
+            "page_size": 5
+          },
+          "id": "entity_list-7f6ee8a4",
+          "type": "entity_list"
+        },
+        {
+          "config": {
+            "label": "Open leads",
+            "value": {
+              "Select": {
+                "filter": {
+                  "BinOp": [
+                    "Ne",
+                    {
+                      "Col": {
+                        "path": {
+                          "TopLevel": "state"
+                        },
+                        "source": 0
+                      }
+                    },
+                    {
+                      "Literal": {
+                        "String": "Converted"
+                      }
+                    }
+                  ]
+                },
+                "from": {
+                  "Entity": {
+                    "name": "Lead"
+                  }
+                },
+                "group_by": [],
+                "having": null,
+                "joins": [],
+                "limit": null,
+                "offset": null,
+                "order": [],
+                "projections": [
+                  {
+                    "AggStar": "Count"
+                  }
+                ]
+              }
+            }
+          },
+          "id": "stat-c8acbe61",
+          "type": "stat"
+        },
+        {
+          "config": {
+            "args": {
+              "who": {
+                "Param": "me"
+              }
+            },
+            "columns": [
+              "company",
+              "mrr"
+            ],
+            "query": "open_leads"
+          },
+          "id": "entity_list-e94d8376",
+          "type": "entity_list"
+        }
+      ],
+      "entity_name": null,
+      "kind": "list_page",
+      "slug": "dashboard",
+      "title": "Dashboard"
+    },
+    {
+      "blocks": [
+        {
+          "config": {
+            "children": [
+              {
+                "config": {
+                  "field_key": "company"
+                },
+                "id": "entity_field-d9933a2b",
+                "type": "entity_field"
+              },
+              {
+                "config": {
+                  "field_key": "email"
+                },
+                "id": "entity_field-5eccb67e",
+                "type": "entity_field"
+              },
+              {
+                "config": {
+                  "field_key": "owner"
+                },
+                "id": "entity_field-3566810d",
+                "type": "entity_field"
+              }
+            ],
+            "label": "Details"
+          },
+          "id": "section-41c1d2c4",
+          "type": "section"
+        },
+        {
+          "config": {
+            "columns": [
+              "subject",
+              "occurred_at"
+            ],
+            "filter_field": "lead",
+            "related_entity_name": "Activity",
+            "source_field": "id"
+          },
+          "id": "entity_related_list-8d22d504",
+          "type": "entity_related_list"
+        },
+        {
+          "config": {
+            "schema_id": ""
+          },
+          "id": "entity_job_list-4fc0fb45",
+          "type": "entity_job_list"
+        },
+        {
+          "config": {
+            "event_type": "convert",
+            "label": "Convert",
+            "schema_id": ""
+          },
+          "id": "action_button-4650a3dd",
+          "type": "action_button"
+        },
+        {
+          "config": {
+            "action": "refund",
+            "confirm": "Refund this order?",
+            "inputs": [
+              {
+                "name": "amount",
+                "required": true,
+                "type": "number"
+              }
+            ],
+            "label": "Refund"
+          },
+          "id": "action_button-6b9ccc88",
+          "type": "action_button"
+        }
+      ],
+      "entity_name": "Lead",
+      "kind": "detail_template",
+      "slug": "lead-detail"
+    }
+  ],
+  "primitive_bindings": [
+    {
+      "binding_id": "Lead.convert.0",
+      "config": {
+        "body_template": "Lead converted",
+        "channel": "email",
+        "to": [
+          "{{owner}}"
+        ]
+      },
+      "primitive": "fastyoke.notifier",
+      "trigger": {
+        "board": "Lead",
+        "event": "convert",
+        "kind": "on_transition"
+      }
+    }
+  ],
+  "queries": [
+    {
+      "name": "open_leads",
+      "params": [
+        {
+          "name": "who",
+          "type": "text"
+        }
+      ],
+      "stmt": {
+        "Select": {
+          "filter": {
+            "BinOp": [
+              "And",
+              {
+                "BinOp": [
+                  "Ne",
+                  {
+                    "Col": {
+                      "path": {
+                        "TopLevel": "state"
+                      },
+                      "source": 0
+                    }
+                  },
+                  {
+                    "Literal": {
+                      "String": "Converted"
+                    }
+                  }
+                ]
+              },
+              {
+                "BinOp": [
+                  "Eq",
+                  {
+                    "Col": {
+                      "path": {
+                        "TopLevel": "owner"
+                      },
+                      "source": 0
+                    }
+                  },
+                  {
+                    "Param": "who"
+                  }
+                ]
+              }
+            ]
+          },
+          "from": {
+            "Entity": {
+              "name": "Lead"
+            }
+          },
+          "group_by": [],
+          "having": null,
+          "joins": [],
+          "limit": 50,
+          "offset": null,
+          "order": [
+            [
+              {
+                "path": {
+                  "TopLevel": "mrr"
+                },
+                "source": 0
+              },
+              "Desc"
+            ]
+          ],
+          "projections": [
+            {
+              "Col": {
+                "path": {
+                  "TopLevel": "company"
+                },
+                "source": 0
+              }
+            },
+            {
+              "Col": {
+                "path": {
+                  "TopLevel": "mrr"
+                },
+                "source": 0
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "rules": [
+    {
+      "body": {
+        "else": "letter",
+        "params": [
+          "weight"
+        ],
+        "rows": [
+          {
+            "then": "freight",
+            "when": {
+              ">": [
+                {
+                  "var": "weight"
+                },
+                10
+              ]
+            }
+          },
+          {
+            "then": "parcel",
+            "when": {
+              ">": [
+                {
+                  "var": "weight"
+                },
+                2
+              ]
+            }
+          }
+        ]
+      },
+      "kind": "decision",
+      "name": "shipping_tier"
+    }
+  ],
+  "scripts": [
+    {
+      "bundle_hash": null,
+      "grants": [
+        "write",
+        "fsm"
+      ],
+      "kind": "action",
+      "name": "refund",
+      "path": "scripts/refund.js"
+    }
+  ],
+  "seed": {
+    "class": "demo",
+    "entities": {
+      "Activity": [
+        {
+          "id": "a1",
+          "lead": "lead1",
+          "subject": "Intro call"
+        }
+      ],
+      "Lead": [
+        {
+          "company": "Acme",
+          "id": "lead1",
+          "owner": "sam@example.com"
+        },
+        {
+          "company": "Globex",
+          "id": "lead2"
+        }
+      ]
+    },
+    "jobs": [
+      {
+        "context_record_id": "lead1",
+        "current_state": "Contacted",
+        "id": "lead1-job",
+        "schema_name": "Lead"
+      },
+      {
+        "context_record_id": "lead2",
+        "current_state": "New",
+        "id": "lead2-job",
+        "schema_name": "Lead"
+      }
+    ]
+  },
+  "tier": {
+    "kind": "free"
+  }
+}

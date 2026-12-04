@@ -62,6 +62,29 @@ describe('runAppAddEntity', () => {
     expect(spec.entities[1]!.name).toBe('Driver');
   });
 
+  it('adds the entity to app.yoke through the edit operations and re-derives fy-app.json', async () => {
+    await runAppAddEntity(
+      { fields: 'name:string,license:string', states: 'available,on_route', initial: 'available',
+        transitions: 'available:on_route:assign', yes: true, cwd: projectDir },
+      'Driver',
+    );
+    const source = await readFile(join(projectDir, 'app.yoke'), 'utf8');
+    expect(source).toContain('entity Widget');
+    expect(source).toContain('entity Driver');
+    expect(source).toContain('name: text');
+    expect(source).toContain('license: text');
+    expect(source).toContain('initial available');
+    expect(source).toMatch(/assign:\s*available -> on_route/);
+    const spec = JSON.parse(await readFile(join(projectDir, 'fy-app.json'), 'utf8'));
+    expect(spec.entities.map((e: { name: string }) => e.name)).toEqual(['Widget', 'Driver']);
+    expect(spec.entities[1].fields).toEqual([{ name: 'name', type: 'string' }, { name: 'license', type: 'string' }]);
+    expect(spec.entities[1].fsm).toEqual({
+      initial_state: 'available',
+      states: ['available', 'on_route'],
+      transitions: [{ from: 'available', to: 'on_route', event: 'assign', guard: null }],
+    });
+  });
+
   it('updates AGENTS.md to include new entity', async () => {
     await runAppAddEntity(
       { fields: 'name:string', states: 'available,on_route', initial: 'available',

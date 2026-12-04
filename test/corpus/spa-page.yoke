@@ -1,0 +1,40 @@
+app dispatch "Dispatch" {
+  tagline "A single-page app as a page of the app."
+  category "Logistics"
+  icon truck
+}
+
+entity Run "Run" plural "Runs" {
+  driver: text required
+  stops: number
+
+  workflow {
+    initial Planned
+    states Planned, Loading, EnRoute, Delivered
+    terminal Delivered
+
+    load: Planned -> Loading
+    depart: Loading -> EnRoute
+    deliver: EnRoute -> Delivered
+  }
+}
+
+page board "Runs" list Run {
+  board Run summary [driver, stops]
+}
+
+/// The driver console: map, stop list, proof-of-delivery capture. Multi-screen,
+/// keeps state across screens, owns its URLs (/console/run/<id>/stop/<n>).
+page console "Driver Console" spa from "console/" using sdk write, fsm, files {}
+
+/// A kiosk with no SDK at all: props and routing only.
+page kiosk "Kiosk" spa from "kiosk/" {}
+
+view run-card (run: Run) {
+  card title run.driver {
+    link "Open console" to console ()
+  }
+}
+
+nav [board, console, kiosk]
+home board

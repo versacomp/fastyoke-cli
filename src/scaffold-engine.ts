@@ -1,4 +1,6 @@
-import type { FyAppSpec, FyEntity, FyTransition } from './spec-schema.js';
+import type { FyAppSpec, FyEntity, FyTransition } from '@fastyoke/app-spec';
+import { fyAppJsonText, yokeSourceFromSpec } from './lang/fy-app.js';
+import { entityNames } from './plural.js';
 
 // ── Public API ─────────────────────────────────────────────────────────────
 
@@ -10,6 +12,7 @@ export function scaffoldApp(spec: FyAppSpec): Record<string, string> {
   const entity = spec.entities[0]; // v1: single entity from wizard
   if (!entity) throw new Error('spec must have at least one entity');
   return {
+    'app.yoke':                       yokeSourceFromSpec(spec),
     'fy-app.json':                    fyAppJson(spec),
     'manifest.json':                  manifestJson(spec),
     'package.json':                   packageJson(spec),
@@ -19,7 +22,7 @@ export function scaffoldApp(spec: FyAppSpec): Record<string, string> {
     'AGENTS.md':                      agentsMd(spec),
     'src/index.tsx':                  indexTsx(spec),
     [`src/entities/${entity.name}.schema.ts`]: entitySchemaTs(entity),
-    [`src/entities/use${entity.name}s.ts`]:    entityHookTs(entity),
+    [`src/entities/use${entityNames(entity.name).listHook}.ts`]:    entityHookTs(entity),
     [`src/pages/${entity.name}List.tsx`]:      entityListTsx(entity),
     [`src/pages/${entity.name}Detail.tsx`]:    entityDetailTsx(entity),
     [`src/pages/${entity.name}Form.tsx`]:      entityFormTsx(entity),
@@ -43,11 +46,12 @@ export function scaffoldAddEntity(
   return {
     // new entity files
     [`src/entities/${entity.name}.schema.ts`]: entitySchemaTs(entity),
-    [`src/entities/use${entity.name}s.ts`]:    entityHookTs(entity),
+    [`src/entities/use${entityNames(entity.name).listHook}.ts`]:    entityHookTs(entity),
     [`src/pages/${entity.name}List.tsx`]:      entityListTsx(entity),
     [`src/pages/${entity.name}Detail.tsx`]:    entityDetailTsx(entity),
     [`src/pages/${entity.name}Form.tsx`]:      entityFormTsx(entity),
     // updated shared files
+    'app.yoke':        yokeSourceFromSpec(spec),
     'fy-app.json':     fyAppJson(spec),
     'manifest.json':   manifestJson(spec),
     'AGENTS.md':       agentsMd(spec),
@@ -58,15 +62,18 @@ export function scaffoldAddEntity(
 
 // ── Config file generators ─────────────────────────────────────────────────
 
+// `fy-app.json` is derived from `app.yoke` (the source of truth) and carries
+// a comment saying so; it stays for the generators that still read it and
+// is deprecated over two minor releases.
 function fyAppJson(spec: FyAppSpec): string {
-  return JSON.stringify(spec, null, 2) + '\n';
+  return fyAppJsonText(spec);
 }
 
 function manifestJson(spec: FyAppSpec): string {
   const pages = spec.entities.flatMap(e => [
-    { name: `${e.name}List`,   path: `/${e.name.toLowerCase()}s`,      host_binding: 'full_page' },
-    { name: `${e.name}Detail`, path: `/${e.name.toLowerCase()}s/:id`,  host_binding: 'full_page' },
-    { name: `${e.name}Form`,   path: `/${e.name.toLowerCase()}s/new`,  host_binding: 'full_page' },
+    { name: `${e.name}List`,   path: `/${entityNames(e.name).route}`,      host_binding: 'full_page' },
+    { name: `${e.name}Detail`, path: `/${entityNames(e.name).route}/:id`,  host_binding: 'full_page' },
+    { name: `${e.name}Form`,   path: `/${entityNames(e.name).route}/new`,  host_binding: 'full_page' },
   ]);
   pages.push({ name: 'Dashboard', path: '/', host_binding: 'full_page' });
 
@@ -174,7 +181,7 @@ ${fields}
 - \`id: string\`, \`created_at: string\`, \`updated_at: string\`
 
 **Zod schema:** \`src/entities/${e.name}.schema.ts\` → exports \`${e.name}Schema\` and \`${e.name}\` type
-**Hook:** \`src/entities/use${e.name}s.ts\` → exports \`use${e.name}s()\`, \`use${e.name}(id)\`, \`useCreate${e.name}()\`, \`useTransition${e.name}()\`
+**Hook:** \`src/entities/use${entityNames(e.name).listHook}.ts\` → exports \`use${entityNames(e.name).listHook}()\`, \`use${e.name}(id)\`, \`useCreate${e.name}()\`, \`useTransition${e.name}()\`
 
 **FSM States:** ${e.fsm.initial_state} (initial) · ${e.fsm.states.filter(s => s !== e.fsm.initial_state).join(' · ')}
 
@@ -210,7 +217,7 @@ ${entitySections}
 
 ## How to Extend
 
-**Add a guard to a transition:** Edit \`transitions[].guard\` in \`fy-app.json\` (JSONLogic predicate), then update the guard comment in the hook's transition call.
+**Add a guard to a transition:** Edit the transition in \`app.yoke\` (\`event: From -> To requires field\` or \`when <expr>\`), run \`fy app compile app.yoke\` to check it, then update the guard comment in the hook's transition call. \`fy-app.json\` is derived from \`app.yoke\` — edit the source, not the JSON.
 
 **Add another entity:**
 \`\`\`bash
@@ -235,9 +242,9 @@ function indexTsx(spec: FyAppSpec): string {
   imports.push(`import { Dashboard } from './pages/Dashboard.js';`);
 
   const pageEntries = spec.entities.flatMap(e => [
-    `  '/${e.name.toLowerCase()}s':      ${e.name}List,`,
-    `  '/${e.name.toLowerCase()}s/:id':  ${e.name}Detail,`,
-    `  '/${e.name.toLowerCase()}s/new':  ${e.name}Form,`,
+    `  '/${entityNames(e.name).route}':      ${e.name}List,`,
+    `  '/${entityNames(e.name).route}/:id':  ${e.name}Detail,`,
+    `  '/${entityNames(e.name).route}/new':  ${e.name}Form,`,
   ]);
   pageEntries.push(`  '/':                    Dashboard,`);
 
@@ -286,11 +293,12 @@ export type ${entity.name} = z.infer<typeof ${entity.name}Schema>;
 function entityHookTs(entity: FyEntity): string {
   const E = entity.name;
   const e = E.toLowerCase();
+  const { plural: Es, route: es, listHook: L } = entityNames(E);
   return `import { useState, useEffect, useCallback } from 'react';
 import { useFastYoke } from '@fastyoke/sdk';
 import { ${E}Schema, type ${E} } from './${E}.schema.js';
 
-export function use${E}s(filter?: { state?: string }) {
+export function use${L}(filter?: { state?: string }) {
   const { apiFetch } = useFastYoke();
   const [items, setItems] = useState<${E}[]>([]);
   const [loading, setLoading] = useState(true);
@@ -406,14 +414,15 @@ export function useTransition${E}() {
 function entityListTsx(entity: FyEntity): string {
   const E = entity.name;
   const e = E.toLowerCase();
+  const { plural: Es, route: es, listHook: L } = entityNames(E);
   const firstField = entity.fields[0]?.name ?? 'id';
   return `import * as React from 'react';
 import { useState } from 'react';
-import { use${E}s } from '../entities/use${E}s.js';
+import { use${L} } from '../entities/use${L}.js';
 
 export function ${E}List() {
   const [stateFilter, setStateFilter] = useState<string | undefined>(undefined);
-  const { items, loading, error } = use${E}s(stateFilter ? { state: stateFilter } : undefined);
+  const { items, loading, error } = use${L}(stateFilter ? { state: stateFilter } : undefined);
 
   if (loading) return <div>Loading...</div>;
   if (error)   return <div style={{ color: 'red' }}>Error: {error}</div>;
@@ -421,8 +430,8 @@ export function ${E}List() {
   return (
     <div style={{ padding: 24 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 16 }}>
-        <h1>${E}s</h1>
-        <a href="/${e}s/new" style={{ padding: '8px 16px', background: '#0071e3', color: '#fff', borderRadius: 6, textDecoration: 'none' }}>
+        <h1>${Es}</h1>
+        <a href="/${es}/new" style={{ padding: '8px 16px', background: '#0071e3', color: '#fff', borderRadius: 6, textDecoration: 'none' }}>
           + New ${E}
         </a>
       </div>
@@ -439,7 +448,7 @@ export function ${E}List() {
       </select>
 
       {items.length === 0 ? (
-        <p style={{ color: '#888' }}>No ${e}s found.</p>
+        <p style={{ color: '#888' }}>No ${Es.toLowerCase()} found.</p>
       ) : (
         <table style={{ width: '100%', borderCollapse: 'collapse' }}>
           <thead>
@@ -463,7 +472,7 @@ export function ${E}List() {
                   {new Date(item.created_at).toLocaleDateString()}
                 </td>
                 <td style={{ padding: '8px 12px' }}>
-                  <a href={\`/${e}s/\${item.id}\`} style={{ color: '#0071e3' }}>View</a>
+                  <a href={\`/${es}/\${item.id}\`} style={{ color: '#0071e3' }}>View</a>
                 </td>
               </tr>
             ))}
@@ -479,12 +488,13 @@ export function ${E}List() {
 function entityDetailTsx(entity: FyEntity): string {
   const E = entity.name;
   const e = E.toLowerCase();
+  const { plural: Es, route: es, listHook: L } = entityNames(E);
   const fieldRows = entity.fields.map(f =>
     `          <tr><td style={{ color: '#888', paddingRight: 16 }}>${f.name}</td><td>{String(item.${f.name})}</td></tr>`,
   ).join('\n');
 
   return `import * as React from 'react';
-import { use${E} } from '../entities/use${E}s.js';
+import { use${E} } from '../entities/use${L}.js';
 import { FsmStatePanel } from '../components/FsmStatePanel.js';
 import { EventLog } from '../components/EventLog.js';
 
@@ -505,7 +515,7 @@ export function ${E}Detail({ id }: Props) {
     <div style={{ padding: 24, maxWidth: 720 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 16 }}>
         <h1>${E} Detail</h1>
-        <a href="/${e}s" style={{ color: '#0071e3' }}>← Back to list</a>
+        <a href="/${es}" style={{ color: '#0071e3' }}>← Back to list</a>
       </div>
 
       <table style={{ marginBottom: 24 }}>
@@ -532,6 +542,7 @@ ${fieldRows}
 function entityFormTsx(entity: FyEntity): string {
   const E = entity.name;
   const e = E.toLowerCase();
+  const { plural: Es, route: es, listHook: L } = entityNames(E);
   const formFields = entity.fields.map(f => `
       <div style={{ marginBottom: 16 }}>
         <label style={{ display: 'block', marginBottom: 4, fontWeight: 500 }}>
@@ -553,7 +564,7 @@ function entityFormTsx(entity: FyEntity): string {
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { useCreate${E} } from '../entities/use${E}s.js';
+import { useCreate${E} } from '../entities/use${L}.js';
 
 const FormSchema = z.object({
 ${zodFields}
@@ -569,7 +580,7 @@ export function ${E}Form() {
   const onSubmit = async (data: FormValues) => {
     try {
       await create(data);
-      window.location.href = '/${e}s';
+      window.location.href = '/${es}';
     } catch {
       // error shown via hook state
     }
@@ -599,7 +610,7 @@ ${formFields}
 
 function dashboardTsx(spec: FyAppSpec): string {
   const imports = spec.entities.map(
-    e => `import { use${e.name}s } from '../entities/use${e.name}s.js';`,
+    e => `import { use${entityNames(e.name).listHook} } from '../entities/use${entityNames(e.name).listHook}.js';`,
   );
 
   const sections = spec.entities.map(e => {
@@ -612,7 +623,7 @@ function dashboardTsx(spec: FyAppSpec): string {
     ).join('\n');
 
     return `      <section style={{ marginBottom: 32 }}>
-        <h2 style={{ marginBottom: 12 }}>${e.name}s</h2>
+        <h2 style={{ marginBottom: 12 }}>${entityNames(e.name).plural}</h2>
         <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
 ${stateCounts}
         </div>
@@ -620,7 +631,7 @@ ${stateCounts}
   });
 
   const hooks = spec.entities.map(e =>
-    `  const { items: ${e.name.toLowerCase()}Items } = use${e.name}s();`,
+    `  const { items: ${e.name.toLowerCase()}Items } = use${entityNames(e.name).listHook}();`,
   );
 
   return `import * as React from 'react';

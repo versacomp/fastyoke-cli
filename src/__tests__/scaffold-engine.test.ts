@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { scaffoldApp, scaffoldAddEntity } from '../scaffold-engine.js';
-import type { FyAppSpec } from '../spec-schema.js';
+import type { FyAppSpec } from '@fastyoke/app-spec';
 
 export const TEST_SPEC: FyAppSpec = {
   fy_app_spec_version: '1',
@@ -26,13 +26,14 @@ export const TEST_SPEC: FyAppSpec = {
 };
 
 describe('scaffoldApp — config files', () => {
-  it('returns all 16 expected file paths', () => {
+  it('returns all 17 expected file paths', () => {
     const files = scaffoldApp(TEST_SPEC);
     const paths = Object.keys(files).sort();
     expect(paths).toEqual([
       '.gitignore',
       'AGENTS.md',
       'README.md',
+      'app.yoke',
       'fy-app.json',
       'manifest.json',
       'package.json',
@@ -251,12 +252,13 @@ describe('scaffoldAddEntity', () => {
     expect(Object.keys(files)).toContain('src/pages/DriverDetail.tsx');
     expect(Object.keys(files)).toContain('src/pages/DriverForm.tsx');
     // updated shared files
+    expect(Object.keys(files)).toContain('app.yoke');
     expect(Object.keys(files)).toContain('fy-app.json');
     expect(Object.keys(files)).toContain('manifest.json');
     expect(Object.keys(files)).toContain('AGENTS.md');
     expect(Object.keys(files)).toContain('src/index.tsx');
     expect(Object.keys(files)).toContain('src/pages/Dashboard.tsx');
-    expect(Object.keys(files)).toHaveLength(10);
+    expect(Object.keys(files)).toHaveLength(11);
   });
 
   it('shared components (FsmStatePanel, EventLog) are NOT returned by scaffoldAddEntity', () => {
@@ -304,5 +306,35 @@ describe('scaffoldAddEntity', () => {
     const agents = files['AGENTS.md']!;
     expect(agents).toContain('Widget');
     expect(agents).toContain('Driver');
+  });
+});
+
+describe('scaffold — plural names', () => {
+  const specFor = (name: string): FyAppSpec => ({
+    ...TEST_SPEC,
+    entities: [{ ...TEST_SPEC.entities[0]!, name }],
+  });
+
+  it('uses the English plural for the hook, routes, headings and empty state', () => {
+    const files = scaffoldApp(specFor('Delivery'));
+    const all = Object.entries(files).map(([p, c]) => `${p}\n${c}`).join('\n');
+    expect(Object.keys(files)).toContain('src/entities/useDeliveries.ts');
+    expect(files['src/entities/useDeliveries.ts']).toContain('export function useDeliveries(');
+    expect(files['src/index.tsx']).toContain("'/deliveries/:id'");
+    expect(JSON.parse(files['manifest.json']!).pages.map((p: { path: string }) => p.path))
+      .toEqual(['/deliveries', '/deliveries/:id', '/deliveries/new', '/']);
+    expect(files['src/pages/DeliveryList.tsx']).toContain('<h1>Deliveries</h1>');
+    expect(files['src/pages/DeliveryList.tsx']).toContain('No deliveries found.');
+    expect(files['src/pages/Dashboard.tsx']).toContain('useDeliveries()');
+    expect(files['AGENTS.md']).toContain('useDeliveries()');
+    expect(all).not.toMatch(/deliverys\b/i);
+  });
+
+  it('keeps the list hook distinct from the single-record hook for uncountable nouns', () => {
+    const files = scaffoldApp(specFor('Equipment'));
+    const hook = files['src/entities/useEquipmentList.ts']!;
+    expect(hook).toContain('export function useEquipmentList(');
+    expect(hook).toContain('export function useEquipment(id: string)');
+    expect(files['src/pages/EquipmentList.tsx']).toContain("import { useEquipmentList } from '../entities/useEquipmentList.js';");
   });
 });

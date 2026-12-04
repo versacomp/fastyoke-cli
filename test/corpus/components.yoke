@@ -1,0 +1,52 @@
+app pos-demo "Point of Sale" {
+  tagline "Components declared in the language, built at install."
+  category "Retail"
+  icon store
+}
+
+entity Order "Order" plural "Orders" {
+  customer: text required
+  total: money USD
+  note: text
+
+  workflow {
+    initial Open
+    states Open, Paid, Refunded
+    terminal Refunded
+
+    pay: Open -> Paid
+    refund: Paid -> Refunded
+  }
+}
+
+/// The checkout surface: card reader, tender, receipt. Local state and a
+/// hardware SDK, so a component, not a view.
+script pos-checkout component props (order: Order, terminal: text required, mode: enum compact, full) using sdk write, fsm from "components/PosCheckout.tsx"
+
+/// A read-only tile; gets a read client and nothing else.
+script sales-heatmap component props (subject: text, field: text, days: number, dense: boolean) using sdk read from "components/SalesHeatmap.tsx"
+
+/// A pure widget: no SDK at all, props only.
+script signature-pad component props (label: text label "Prompt", config: json) from "components/SignaturePad.tsx"
+
+script reader compute using db read from "scripts/reader.js"
+
+view order-tools (order: Order) {
+  use pos-checkout (order: order, terminal: "side", mode: full)
+}
+
+page dashboard "Dashboard" list Order {
+  use sales-heatmap (subject: "Order", field: "total", days: 30, dense: true)
+  each order in Order where state == "Open" limit 5 {
+    use order-tools (order)
+  }
+}
+
+page order-detail "Order" detail Order {
+  section "Order" { field customer  field total }
+  use pos-checkout (order: this, terminal: "front", mode: compact)
+  use signature-pad (label: "Customer signature") when this.total != null
+}
+
+nav [dashboard]
+home dashboard

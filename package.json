@@ -20,7 +20,8 @@
     "dev": "tsup --watch",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "prebuild": "npm run build -w @fastyoke/lang && npm run build -w @fastyoke/app-spec && npm run build -w @fastyoke/sdk-core"
   },
   "keywords": [
     "fastyoke",
@@ -45,15 +46,23 @@
     "node": ">=18"
   },
   "dependencies": {
+    "@fastyoke/app-spec": "*",
+    "@fastyoke/lang": "*",
     "commander": "^12.1.0",
     "esbuild": "^0.25.0",
     "zod": "^3.25.76"
   },
   "devDependencies": {
+    "@fastyoke/sdk-core": "*",
     "@types/node": "^20.14.0",
     "tsup": "^8.2.0",
     "typescript": "^5.5.0",
-    "vite": "^5.4.0",
-    "vitest": "^3.2.4"
-  }
+    "vite": "^6.4.2",
+    "vitest": "^4.1.7"
+  },
+  "workspaces": [
+    "packages/lang",
+    "packages/app-spec",
+    "packages/sdk-core"
+  ]
 }

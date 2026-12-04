@@ -1,0 +1,17 @@
+app minimal "Minimal" {
+  tagline "The smallest app."
+  category "Test"
+  icon box
+}
+
+entity Task {
+  title: text required
+
+  workflow {
+    initial Backlog
+    states Backlog, Done
+    terminal Done
+
+    finish: Backlog -> Done
+  }
+}

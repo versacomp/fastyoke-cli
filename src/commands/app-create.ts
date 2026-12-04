@@ -1,7 +1,9 @@
 import { mkdir, writeFile, access } from 'node:fs/promises';
 import { resolve, basename, join, dirname } from 'node:path';
-import { FyAppSpecSchema, type FyAppSpec, type FyField, type FyTransition } from '../spec-schema.js';
+import { FyAppSpecSchema, type FyAppSpec, type FyField, type FyTransition } from '@fastyoke/app-spec';
 import { scaffoldApp } from '../scaffold-engine.js';
+import { deriveExtensionId, fyAppFromCompiled, fyAppJsonText } from '../lang/fy-app.js';
+import { compileOrThrow } from '../lang/load.js';
 
 export interface AppCreateOpts {
   entity?:      string;
@@ -30,6 +32,14 @@ export async function runAppCreate(opts: AppCreateOpts, name: string | undefined
   // Check for file collisions
   const files = scaffoldApp(spec);
   await assertNoCollisions(targetDir, Object.keys(files));
+
+  // `app.yoke` is the source of truth: prove it compiles, and derive
+  // `fy-app.json` from the compiled document rather than from the spec, so
+  // the two files cannot drift from each other.
+  const source = files['app.yoke'];
+  if (source === undefined) throw new Error('scaffold produced no app.yoke');
+  const doc = await compileOrThrow(source, 'app.yoke');
+  files['fy-app.json'] = fyAppJsonText(fyAppFromCompiled(doc, spec.name));
 
   // Write files
   for (const [relPath, contents] of Object.entries(files)) {
@@ -220,11 +230,6 @@ function parseTransitions(raw: string): FyTransition[] {
 
 function parseList(raw: string): string[] {
   return raw.split(',').map(s => s.trim()).filter(Boolean);
-}
-
-function deriveExtensionId(name: string): string {
-  const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'app';
-  return `example.${slug}`;
 }
 
 // ── Helpers ─────────────────────────────────────────────────────────────────

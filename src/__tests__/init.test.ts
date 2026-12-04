@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { mkdtemp, rm, readFile, readdir, writeFile } from 'node:fs/promises';
+import { mkdtemp, rm, readFile, readdir, writeFile, access } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { runInit } from '../commands/init.js';
@@ -76,5 +76,49 @@ describe('runInit', () => {
     await expect(
       runInit({ name: 'occupied', template: 'nextjs', cwd: tmp }),
     ).rejects.toThrow(/refusing to overwrite/i);
+  });
+});
+
+describe('runInit --template vite-spa', () => {
+  it('writes_the_expected_file_tree', async () => {
+    const tmp = await mkdtemp(join(tmpdir(), 'fy-vite-spa-init-'));
+    try {
+      await runInit({ name: 'app', template: 'vite-spa', cwd: tmp });
+      const project = join(tmp, 'app');
+      const expected = [
+        'package.json',
+        'tsconfig.json',
+        'vite.config.ts',
+        'tailwind.config.ts',
+        'postcss.config.js',
+        '.gitignore',
+        '.env.local.example',
+        'index.html',
+        'README.md',
+        'public/_headers',
+        'src/main.tsx',
+        'src/index.css',
+        'src/App.tsx',
+        'src/AuthedApp.tsx',
+        'src/LoginScreen.tsx',
+        'src/auth.ts',
+        'src/useAuth.ts',
+        'src/authFetcher.ts',
+        'src/features/ContactsPage.tsx',
+        'src/features/FilesPanel.tsx',
+        'src/features/JobsViewer.tsx',
+      ];
+      for (const rel of expected) {
+        await access(join(project, rel));
+      }
+    } finally {
+      await rm(tmp, { recursive: true, force: true });
+    }
+  });
+
+  it('rejects_unknown_template_string', async () => {
+    await expect(
+      runInit({ name: 'app', template: 'nope' as unknown as 'extension' }),
+    ).rejects.toThrow(/unknown template/);
   });
 });

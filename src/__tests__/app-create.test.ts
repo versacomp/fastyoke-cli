@@ -2,7 +2,10 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { mkdtemp, rm, readFile, readdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { FyAppSpecSchema } from '@fastyoke/app-spec';
+import { compile, init } from '@fastyoke/lang';
 import { runAppCreate } from '../commands/app-create.js';
+import { fyAppFromCompiled } from '../lang/fy-app.js';
 
 let tmp: string;
 
@@ -39,7 +42,8 @@ describe('runAppCreate — non-interactive path', () => {
   it('creates all 16 expected files', async () => {
     await runAppCreate({ ...HEADLESS_OPTS, cwd: tmp }, 'my-app');
     const files = await listAll(join(tmp, 'my-app'));
-    expect(files).toHaveLength(16);
+    expect(files).toHaveLength(17);
+    expect(files).toContain('app.yoke');
     expect(files).toContain('fy-app.json');
     expect(files).toContain('AGENTS.md');
     expect(files).toContain('src/entities/Shipment.schema.ts');
@@ -58,6 +62,27 @@ describe('runAppCreate — non-interactive path', () => {
     expect(spec.entities[0].fsm.transitions[0]).toEqual({
       from: 'pending', to: 'in_transit', event: 'dispatch', guard: null,
     });
+  });
+
+  it('writes app.yoke as the source of truth and derives fy-app.json from it', async () => {
+    await runAppCreate({ ...HEADLESS_OPTS, cwd: tmp }, 'my-app');
+    const source = await readFile(join(tmp, 'my-app', 'app.yoke'), 'utf8');
+    expect(source).toContain('app `my-app` "my-app"');
+    expect(source).toContain('entity Shipment {');
+    expect(source).toContain('tracking_number: text');
+    expect(source).toContain('weight: number');
+    expect(source).toContain('initial pending');
+    expect(source).toContain('dispatch: pending -> in_transit');
+    await init();
+    const compiled = compile(source);
+    expect(compiled.ok).toBe(true);
+    if (!compiled.ok) return;
+    expect(compiled.doc.meta.slug).toBe('my-app');
+    const raw = JSON.parse(await readFile(join(tmp, 'my-app', 'fy-app.json'), 'utf8'));
+    expect(raw.$comment).toMatch(/app\.yoke is the source of truth/);
+    expect(raw.extension_id).toBe('example.my-app');
+    expect(fyAppFromCompiled(compiled.doc, 'my-app')).toEqual(FyAppSpecSchema.parse(raw));
+    expect(raw.entities[0].fsm.states).toEqual(['pending', 'in_transit', 'delivered']);
   });
 
   it('refuses to overwrite existing project', async () => {
@@ -87,7 +112,7 @@ describe('runAppCreate — non-interactive path', () => {
     expect(parsed.status).toBe('ok');
     expect(parsed.project).toBe('json-app');
     expect(Array.isArray(parsed.files_written)).toBe(true);
-    expect(parsed.files_written).toHaveLength(16);
+    expect(parsed.files_written).toHaveLength(17);
     expect(parsed.next_steps).toContain('npm install');
   });
 

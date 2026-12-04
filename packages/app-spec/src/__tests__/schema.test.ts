@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { FyAppSpecSchema } from '../spec-schema.js';
+import { FyAppSpecSchema } from '../schema.js';
 
 const VALID_SPEC = {
   fy_app_spec_version: '1',

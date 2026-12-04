@@ -1,0 +1,69 @@
+{
+  "boards": [
+    {
+      "entity_name": "Task",
+      "states": [
+        {
+          "is_initial": true,
+          "name": "Backlog"
+        },
+        {
+          "is_initial": false,
+          "name": "Done"
+        }
+      ],
+      "terminal_states": [
+        "Done"
+      ],
+      "transitions": [
+        {
+          "event": "finish",
+          "from": "Backlog",
+          "guard": null,
+          "to": "Done"
+        }
+      ],
+      "ui_aliases": {
+        "plural": "Tasks",
+        "singular": "Task"
+      }
+    }
+  ],
+  "branding": {
+    "accent": null,
+    "mode": "light",
+    "primary": "#4f46e5"
+  },
+  "bridges": [],
+  "engine": null,
+  "entities": [
+    {
+      "fields": [
+        {
+          "key": "title",
+          "required": true,
+          "type": "text"
+        }
+      ],
+      "name": "Task"
+    }
+  ],
+  "extensions": [],
+  "meta": {
+    "authors": [],
+    "category": "Test",
+    "classification": "pure_declarative",
+    "icon": "box",
+    "industries": [],
+    "name": "Minimal",
+    "slug": "fastyoke.minimal",
+    "spec_version": "1.0",
+    "tagline": "The smallest app.",
+    "version": 1
+  },
+  "pages": [],
+  "seed": null,
+  "tier": {
+    "kind": "free"
+  }
+}

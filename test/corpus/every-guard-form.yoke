@@ -1,0 +1,23 @@
+app guards "Every guard" {
+  tagline "Guards in every form."
+  category "Test"
+  icon shield
+}
+
+entity Ticket {
+  owner: text
+  priority: number
+
+  workflow {
+    initial Open
+    states Open, Triaged, Closed
+    terminal Closed
+
+    triage: Open -> Triaged requires owner
+    escalate: Open, Triaged -> Triaged requires owner, priority
+    close: Triaged -> Closed when priority > 3 and (owner == "ops" or owner is null)
+    ping: Triaged -> Triaged when count(Note where ticket == this) >= 2 and priority is not null
+    reopen: Closed -> Open guard jsonlogic { if: [{ var: "owner" }, true, false] }
+    hold: Open -> Open when not archived
+  }
+}

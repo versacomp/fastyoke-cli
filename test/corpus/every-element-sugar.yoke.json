@@ -1,0 +1,912 @@
+{
+  "boards": [
+    {
+      "entity_name": "Lead",
+      "states": [
+        {
+          "is_initial": true,
+          "name": "New"
+        },
+        {
+          "is_initial": false,
+          "name": "Contacted"
+        },
+        {
+          "is_initial": false,
+          "name": "Qualified"
+        },
+        {
+          "is_initial": false,
+          "name": "Converted"
+        }
+      ],
+      "terminal_states": [
+        "Converted"
+      ],
+      "transitions": [
+        {
+          "event": "contact",
+          "from": "New",
+          "guard": null,
+          "to": "Contacted"
+        },
+        {
+          "event": "qualify",
+          "from": "Contacted",
+          "guard": null,
+          "to": "Qualified"
+        },
+        {
+          "event": "convert",
+          "from": "Qualified",
+          "guard": null,
+          "to": "Converted"
+        }
+      ],
+      "ui_aliases": {
+        "plural": "Leads",
+        "singular": "Lead"
+      }
+    }
+  ],
+  "branding": {
+    "accent": null,
+    "mode": "light",
+    "primary": "#4f46e5"
+  },
+  "bridges": [],
+  "engine": null,
+  "entities": [
+    {
+      "fields": [
+        {
+          "key": "company",
+          "required": true,
+          "type": "text"
+        },
+        {
+          "key": "owner",
+          "type": "text"
+        },
+        {
+          "currency": "USD",
+          "key": "mrr",
+          "type": "money"
+        },
+        {
+          "key": "state",
+          "type": "text"
+        },
+        {
+          "key": "photo",
+          "type": "file"
+        }
+      ],
+      "name": "Lead"
+    },
+    {
+      "fields": [
+        {
+          "entity": "Lead",
+          "key": "lead",
+          "type": "relationship"
+        },
+        {
+          "key": "subject",
+          "type": "text"
+        },
+        {
+          "key": "occurred_at",
+          "type": "datetime"
+        }
+      ],
+      "name": "Activity"
+    }
+  ],
+  "extensions": [],
+  "home": "dashboard",
+  "meta": {
+    "authors": [],
+    "category": "Sales",
+    "classification": "pure_declarative",
+    "icon": "",
+    "industries": [],
+    "name": "Views",
+    "slug": "fastyoke.views",
+    "spec_version": "1.0",
+    "tagline": "Every element sugar of the view grammar.",
+    "version": 1
+  },
+  "navigation": [
+    "dashboard"
+  ],
+  "pages": [
+    {
+      "blocks": [
+        {
+          "config": {
+            "label": "Open leads",
+            "value": {
+              "Select": {
+                "filter": {
+                  "BinOp": [
+                    "Ne",
+                    {
+                      "Col": {
+                        "path": {
+                          "TopLevel": "state"
+                        },
+                        "source": 0
+                      }
+                    },
+                    {
+                      "Literal": {
+                        "String": "Converted"
+                      }
+                    }
+                  ]
+                },
+                "from": {
+                  "Entity": {
+                    "name": "Lead"
+                  }
+                },
+                "group_by": [],
+                "having": null,
+                "joins": [],
+                "limit": null,
+                "offset": null,
+                "order": [],
+                "projections": [
+                  {
+                    "AggStar": "Count"
+                  }
+                ]
+              }
+            }
+          },
+          "id": "stat-eb6feb1b",
+          "type": "stat"
+        },
+        {
+          "config": {
+            "children": [
+              {
+                "config": {
+                  "args": {
+                    "lead": {
+                      "Param": "lead"
+                    }
+                  },
+                  "view": "lead-card"
+                },
+                "id": "view-c6ec85f3",
+                "type": "view"
+              }
+            ],
+            "layout": "grid",
+            "param_paths": [],
+            "source": {
+              "Select": {
+                "filter": {
+                  "BinOp": [
+                    "Or",
+                    {
+                      "BinOp": [
+                        "Or",
+                        {
+                          "BinOp": [
+                            "Eq",
+                            {
+                              "Col": {
+                                "path": {
+                                  "TopLevel": "state"
+                                },
+                                "source": 0
+                              }
+                            },
+                            {
+                              "Literal": {
+                                "String": "New"
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "BinOp": [
+                            "Eq",
+                            {
+                              "Col": {
+                                "path": {
+                                  "TopLevel": "state"
+                                },
+                                "source": 0
+                              }
+                            },
+                            {
+                              "Literal": {
+                                "String": "Contacted"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "BinOp": [
+                        "Eq",
+                        {
+                          "Col": {
+                            "path": {
+                              "TopLevel": "state"
+                            },
+                            "source": 0
+                          }
+                        },
+                        {
+                          "Literal": {
+                            "String": "Qualified"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                },
+                "from": {
+                  "Entity": {
+                    "name": "Lead"
+                  }
+                },
+                "group_by": [],
+                "having": null,
+                "joins": [],
+                "limit": 24,
+                "offset": null,
+                "order": [
+                  [
+                    {
+                      "path": {
+                        "TopLevel": "mrr"
+                      },
+                      "source": 0
+                    },
+                    "Desc"
+                  ]
+                ],
+                "projections": [
+                  "Star"
+                ]
+              }
+            },
+            "var": "lead"
+          },
+          "id": "each-73372739",
+          "type": "each"
+        },
+        {
+          "config": {
+            "args": {
+              "who": {
+                "Param": "me"
+              }
+            },
+            "children": [
+              {
+                "config": {
+                  "args": {
+                    "row": {
+                      "Param": "row"
+                    }
+                  },
+                  "view": "open-lead-row"
+                },
+                "id": "view-4adc38a0",
+                "type": "view"
+              }
+            ],
+            "layout": "list",
+            "param_paths": [],
+            "query": "open_leads",
+            "var": "row"
+          },
+          "id": "each-047a16da",
+          "type": "each"
+        }
+      ],
+      "entity_name": null,
+      "kind": "list_page",
+      "slug": "dashboard",
+      "title": "Dashboard"
+    },
+    {
+      "blocks": [
+        {
+          "config": {
+            "args": {
+              "lead": {
+                "Param": "this"
+              }
+            },
+            "view": "lead-card"
+          },
+          "id": "card",
+          "type": "view"
+        },
+        {
+          "config": {
+            "args": {
+              "lead": {
+                "Param": "this"
+              }
+            },
+            "view": "lead-card",
+            "visible_when": {
+              "!=": [
+                {
+                  "var": "state"
+                },
+                "Converted"
+              ]
+            }
+          },
+          "id": "view-ff15996d",
+          "type": "view"
+        },
+        {
+          "config": {
+            "children": [
+              {
+                "config": {
+                  "field_key": "company"
+                },
+                "id": "entity_field-328c787d",
+                "type": "entity_field"
+              }
+            ],
+            "label": "Details"
+          },
+          "id": "section-2281158a",
+          "type": "section"
+        }
+      ],
+      "entity_name": "Lead",
+      "kind": "detail_template",
+      "slug": "lead-detail"
+    }
+  ],
+  "queries": [
+    {
+      "name": "open_leads",
+      "params": [
+        {
+          "name": "who",
+          "type": "text"
+        }
+      ],
+      "stmt": {
+        "Select": {
+          "filter": {
+            "BinOp": [
+              "And",
+              {
+                "BinOp": [
+                  "Ne",
+                  {
+                    "Col": {
+                      "path": {
+                        "TopLevel": "state"
+                      },
+                      "source": 0
+                    }
+                  },
+                  {
+                    "Literal": {
+                      "String": "Converted"
+                    }
+                  }
+                ]
+              },
+              {
+                "BinOp": [
+                  "Eq",
+                  {
+                    "Col": {
+                      "path": {
+                        "TopLevel": "owner"
+                      },
+                      "source": 0
+                    }
+                  },
+                  {
+                    "Param": "who"
+                  }
+                ]
+              }
+            ]
+          },
+          "from": {
+            "Entity": {
+              "name": "Lead"
+            }
+          },
+          "group_by": [],
+          "having": null,
+          "joins": [],
+          "limit": 50,
+          "offset": null,
+          "order": [
+            [
+              {
+                "path": {
+                  "TopLevel": "mrr"
+                },
+                "source": 0
+              },
+              "Desc"
+            ]
+          ],
+          "projections": [
+            {
+              "Col": {
+                "path": {
+                  "TopLevel": "company"
+                },
+                "source": 0
+              }
+            },
+            {
+              "Col": {
+                "path": {
+                  "TopLevel": "mrr"
+                },
+                "source": 0
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "seed": null,
+  "tier": {
+    "kind": "free"
+  },
+  "views": [
+    {
+      "_comment": "One lead as a card. Mounted on the dashboard (per row of a query) and\non the detail page (for `this`).",
+      "name": "lead-card",
+      "params": [
+        {
+          "kind": "entity",
+          "name": "lead",
+          "of": "Lead"
+        }
+      ],
+      "root": [
+        {
+          "config": {
+            "children": [
+              {
+                "config": {
+                  "columns": [
+                    [
+                      {
+                        "config": {
+                          "style": "muted",
+                          "value": {
+                            "var": "lead.owner"
+                          }
+                        },
+                        "id": "text-654111e2",
+                        "type": "text"
+                      }
+                    ],
+                    [
+                      {
+                        "config": {
+                          "colour_by": "state",
+                          "value": {
+                            "var": "lead.state"
+                          }
+                        },
+                        "id": "badge-e746dba7",
+                        "type": "badge"
+                      }
+                    ]
+                  ]
+                },
+                "id": "columns-a116ab08",
+                "type": "columns"
+              },
+              {
+                "config": {
+                  "currency": "USD",
+                  "format": "money",
+                  "value": {
+                    "cat": [
+                      "MRR ",
+                      {
+                        "var": "lead.mrr"
+                      }
+                    ]
+                  },
+                  "visible_when": {
+                    "!=": [
+                      {
+                        "var": "lead.mrr"
+                      },
+                      null
+                    ]
+                  }
+                },
+                "id": "text-221c053f",
+                "type": "text"
+              },
+              {
+                "config": {
+                  "style": "heading",
+                  "value": {
+                    "var": "lead.owner"
+                  }
+                },
+                "id": "text-0a0b6054",
+                "type": "text"
+              },
+              {
+                "config": {
+                  "format": "number",
+                  "value": {
+                    "var": "lead.mrr"
+                  }
+                },
+                "id": "mrr",
+                "type": "text"
+              },
+              {
+                "config": {
+                  "alt": {
+                    "var": "lead.company"
+                  },
+                  "src": {
+                    "var": "lead.photo"
+                  }
+                },
+                "id": "image-99ccc79a",
+                "type": "image"
+              },
+              {
+                "config": {
+                  "children": [
+                    {
+                      "config": {
+                        "columns": [
+                          [
+                            {
+                              "config": {
+                                "value": {
+                                  "var": "activity.subject"
+                                }
+                              },
+                              "id": "text-e91158fd",
+                              "type": "text"
+                            }
+                          ],
+                          [
+                            {
+                              "config": {
+                                "format": "relative",
+                                "style": "muted",
+                                "value": {
+                                  "var": "activity.occurred_at"
+                                }
+                              },
+                              "id": "text-4644bf64",
+                              "type": "text"
+                            }
+                          ]
+                        ]
+                      },
+                      "id": "columns-dd995055",
+                      "type": "columns"
+                    }
+                  ],
+                  "param_paths": [
+                    "lead.id"
+                  ],
+                  "source": {
+                    "Select": {
+                      "filter": {
+                        "BinOp": [
+                          "Eq",
+                          {
+                            "Col": {
+                              "path": {
+                                "TopLevel": "lead"
+                              },
+                              "source": 0
+                            }
+                          },
+                          {
+                            "Param": "lead.id"
+                          }
+                        ]
+                      },
+                      "from": {
+                        "Entity": {
+                          "name": "Activity"
+                        }
+                      },
+                      "group_by": [],
+                      "having": null,
+                      "joins": [],
+                      "limit": 3,
+                      "offset": null,
+                      "order": [
+                        [
+                          {
+                            "path": {
+                              "TopLevel": "occurred_at"
+                            },
+                            "source": 0
+                          },
+                          "Desc"
+                        ]
+                      ],
+                      "projections": [
+                        "Star"
+                      ]
+                    }
+                  },
+                  "var": "activity"
+                },
+                "id": "each-f66fd1ad",
+                "type": "each"
+              },
+              {
+                "config": {
+                  "children": [
+                    {
+                      "config": {
+                        "value": {
+                          "var": "activity.subject"
+                        }
+                      },
+                      "id": "text-98c754e2",
+                      "type": "text"
+                    },
+                    {
+                      "config": {
+                        "format": "datetime",
+                        "value": {
+                          "var": "activity.occurred_at"
+                        }
+                      },
+                      "id": "text-efc82a6f",
+                      "type": "text"
+                    }
+                  ],
+                  "columns": [
+                    "subject",
+                    "occurred_at"
+                  ],
+                  "layout": "table",
+                  "param_paths": [
+                    "lead.id"
+                  ],
+                  "source": {
+                    "Select": {
+                      "filter": {
+                        "BinOp": [
+                          "Eq",
+                          {
+                            "Col": {
+                              "path": {
+                                "TopLevel": "lead"
+                              },
+                              "source": 0
+                            }
+                          },
+                          {
+                            "Param": "lead.id"
+                          }
+                        ]
+                      },
+                      "from": {
+                        "Entity": {
+                          "name": "Activity"
+                        }
+                      },
+                      "group_by": [],
+                      "having": null,
+                      "joins": [],
+                      "limit": null,
+                      "offset": null,
+                      "order": [],
+                      "projections": [
+                        "Star"
+                      ]
+                    }
+                  },
+                  "var": "activity"
+                },
+                "id": "recent",
+                "type": "each"
+              },
+              {
+                "config": {
+                  "tabs": [
+                    {
+                      "children": [
+                        {
+                          "config": {
+                            "style": "strong",
+                            "value": {
+                              "var": "lead.company"
+                            }
+                          },
+                          "id": "text-6f6a5f9d",
+                          "type": "text"
+                        }
+                      ],
+                      "id": "tab-1",
+                      "label": "Summary"
+                    },
+                    {
+                      "children": [
+                        {
+                          "config": {
+                            "style": "mono",
+                            "value": {
+                              "if": [
+                                {
+                                  "!=": [
+                                    {
+                                      "var": "lead.owner"
+                                    },
+                                    null
+                                  ]
+                                },
+                                {
+                                  "var": "lead.owner"
+                                },
+                                "nobody"
+                              ]
+                            }
+                          },
+                          "id": "text-f520ec84",
+                          "type": "text"
+                        }
+                      ],
+                      "id": "tab-2",
+                      "label": "More"
+                    }
+                  ]
+                },
+                "id": "tabs-24f9819a",
+                "type": "tabs"
+              },
+              {
+                "config": {
+                  "children": [
+                    {
+                      "config": {
+                        "field_key": "company"
+                      },
+                      "id": "entity_field-0e9a77d7",
+                      "type": "entity_field"
+                    },
+                    {
+                      "config": {
+                        "field_key": "owner"
+                      },
+                      "id": "entity_field-155a5a9a",
+                      "type": "entity_field"
+                    }
+                  ],
+                  "label": "Details"
+                },
+                "id": "section-67cbfd38",
+                "type": "section"
+              },
+              {
+                "config": {
+                  "label": "Open",
+                  "page": "lead-detail",
+                  "record": {
+                    "Param": "lead"
+                  }
+                },
+                "id": "link-43482040",
+                "type": "link"
+              },
+              {
+                "config": {
+                  "event_type": "convert",
+                  "label": "Convert",
+                  "schema_name": "lead",
+                  "visible_when": {
+                    "==": [
+                      {
+                        "var": "lead.state"
+                      },
+                      "Qualified"
+                    ]
+                  }
+                },
+                "id": "action_button-833effd7",
+                "type": "action_button"
+              },
+              {
+                "config": {
+                  "level": 2,
+                  "text": "Generic",
+                  "visible_when": {
+                    "!=": [
+                      {
+                        "var": "lead.owner"
+                      },
+                      null
+                    ]
+                  }
+                },
+                "id": "heading-af01b2a9",
+                "type": "heading"
+              }
+            ],
+            "title": {
+              "var": "lead.company"
+            }
+          },
+          "id": "card-032abfa1",
+          "type": "card"
+        }
+      ]
+    },
+    {
+      "_comment": "A row from `open_leads`, not an entity: the parameter is typed by the query.",
+      "name": "open-lead-row",
+      "params": [
+        {
+          "kind": "query",
+          "name": "row",
+          "of": "open_leads"
+        }
+      ],
+      "root": [
+        {
+          "config": {
+            "columns": [
+              [
+                {
+                  "config": {
+                    "style": "heading",
+                    "value": {
+                      "var": "row.company"
+                    }
+                  },
+                  "id": "text-a2b54169",
+                  "type": "text"
+                }
+              ],
+              [
+                {
+                  "config": {
+                    "currency": "USD",
+                    "format": "money",
+                    "value": {
+                      "var": "row.mrr"
+                    }
+                  },
+                  "id": "text-7b831d80",
+                  "type": "text"
+                }
+              ]
+            ]
+          },
+          "id": "columns-1cd7cd89",
+          "type": "columns"
+        }
+      ]
+    }
+  ]
+}

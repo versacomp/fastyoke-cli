@@ -1,0 +1,93 @@
+app views "Views" {
+  tagline "Every element sugar of the view grammar."
+  category "Sales"
+}
+
+entity Lead "Lead" plural "Leads" {
+  company: text required
+  owner: text
+  mrr: money USD
+  state: text
+  photo: file
+
+  workflow {
+    initial New
+    states New, Contacted, Qualified, Converted
+    terminal Converted
+
+    contact: New -> Contacted
+    qualify: Contacted -> Qualified
+    convert: Qualified -> Converted
+  }
+}
+
+entity Activity {
+  lead: ref Lead
+  subject: text
+  occurred_at: datetime
+}
+
+query open_leads(who: text) =
+  select company, mrr from Lead
+  where state != "Converted" and owner = who
+  sort mrr desc limit 50
+
+/// One lead as a card. Mounted on the dashboard (per row of a query) and
+/// on the detail page (for `this`).
+view lead-card (lead: Lead) {
+  card title lead.company {
+    columns {
+      column { text lead.owner style muted }
+      column { badge lead.state colour by state }
+    }
+    text "MRR " + lead.mrr format money USD when lead.mrr != null
+    text lead.owner style heading
+    text lead.mrr format number #mrr
+    image lead.photo alt lead.company
+    each activity in Activity where lead == lead.id sort occurred_at desc limit 3 {
+      columns {
+        column { text activity.subject }
+        column { text activity.occurred_at format relative style muted }
+      }
+    }
+    each activity in Activity where lead == lead.id layout table columns [subject, occurred_at] #recent {
+      text activity.subject
+      text activity.occurred_at format datetime
+    }
+    tabs {
+      tab "Summary" { text lead.company style strong }
+      tab "More" { text coalesce(lead.owner, "nobody") style mono }
+    }
+    section "Details" { field company  field owner }
+    link "Open" to lead-detail (lead)
+    action "Convert" event convert on lead visible when lead.state == "Qualified"
+    block heading { level: 2, text: "Generic" } when lead.owner != null
+  }
+}
+
+/// A row from `open_leads`, not an entity: the parameter is typed by the query.
+view open-lead-row (row: open_leads) {
+  columns {
+    column { text row.company style heading }
+    column { text row.mrr format money USD }
+  }
+}
+
+page dashboard "Dashboard" list {
+  stat "Open leads" = count(Lead where state != "Converted")
+  each lead in Lead where state in ["New", "Contacted", "Qualified"] sort mrr desc limit 24 layout grid {
+    use lead-card (lead)
+  }
+  each row in open_leads(who: me) layout list {
+    use open-lead-row (row)
+  }
+}
+
+page lead-detail detail Lead {
+  use lead-card (this) #card
+  use lead-card (lead: this) when this.state != "Converted"
+  section "Details" { field company }
+}
+
+nav [dashboard]
+home dashboard

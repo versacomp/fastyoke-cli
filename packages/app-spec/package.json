@@ -1,0 +1,16 @@
+{
+  "name": "@fastyoke/app-spec",
+  "version": "0.1.0",
+  "description": "Shared fy-app.json spec schema, semantic validators, and FSM graph/layout — imported by the fy CLI and the VS Code extension.",
+  "license": "MIT",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": { ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" } },
+  "files": ["dist", "README.md", "LICENSE"],
+  "publishConfig": { "access": "public" },
+  "engines": { "node": ">=18" },
+  "scripts": { "build": "tsup", "typecheck": "tsc --noEmit", "test": "vitest run" },
+  "dependencies": { "zod": "^3.25.76", "zod-to-json-schema": "^3.24.1" },
+  "devDependencies": { "tsup": "^8.0.0", "typescript": "^5.4.0", "vitest": "^4.1.10" }
+}

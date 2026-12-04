@@ -5,8 +5,7 @@
  * claim from the provided JWT, and POSTs the three-field multipart
  * form to `<tenant>/api/v1/tenant/extensions`. That endpoint is the
  * same path the admin extension-install UI hits; the JWT-derived
- * tenant_id guards against cross-tenant uploads server-side (see
- * `backend/src/api/extensions.rs::upload_extension`).
+ * tenant_id guards against cross-tenant uploads server-side.
  */
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';

@@ -1,0 +1,52 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`layoutFsm > ranks by distance from initial and assigns non-overlapping positions 1`] = `
+{
+  "edges": [
+    {
+      "from": "New",
+      "label": "dispatch",
+      "to": "Dispatched",
+    },
+    {
+      "from": "Dispatched",
+      "label": "invoice •",
+      "to": "Done",
+    },
+  ],
+  "height": 324,
+  "nodes": [
+    {
+      "h": 40,
+      "id": "New",
+      "initial": true,
+      "rank": 0,
+      "terminal": false,
+      "w": 140,
+      "x": 24,
+      "y": 24,
+    },
+    {
+      "h": 40,
+      "id": "Dispatched",
+      "initial": false,
+      "rank": 1,
+      "terminal": false,
+      "w": 140,
+      "x": 24,
+      "y": 124,
+    },
+    {
+      "h": 40,
+      "id": "Done",
+      "initial": false,
+      "rank": 2,
+      "terminal": true,
+      "w": 140,
+      "x": 24,
+      "y": 224,
+    },
+  ],
+  "width": 188,
+}
+`;
